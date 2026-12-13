@@ -102,7 +102,7 @@ test('gallery keeps both approved captures in newest-first order', { timeout: 45
   assert.deepEqual(await downloadSaved(page), first);
   await backToGallery(page);
   assert.equal(await tiles(page).count(), 1);
-  assert.equal(await page.locator('#saved-meta').textContent(), '1 saved');
+  assert.equal(await page.locator('#saved-meta').textContent(), 'Saved');
 
   const second = await presentFixture(page, '#874712');
   await savePreview(page);
@@ -117,6 +117,13 @@ test('gallery keeps both approved captures in newest-first order', { timeout: 45
   await backToGallery(page);
   await openTile(page, 1);
   assert.deepEqual(await downloadSaved(page), first);
+  await backToGallery(page);
+  await page.locator('#delete-selected').click();
+  assert.match(await page.locator('#delete-detail').textContent(), /^Remove Signature · /);
+  await page.getByRole('button', { name: 'Delete signature' }).click();
+  await page.locator('#gallery-view').waitFor();
+  await page.waitForFunction(() => document.querySelector('#gallery-status').textContent === 'Signature deleted.');
+  assert.equal(await tiles(page).count(), 1);
 });
 
 test('gallery migrates an existing profile and copies, downloads, and deletes individual entries offline', { timeout: 45000 }, async (t) => {
@@ -144,7 +151,7 @@ test('gallery migrates an existing profile and copies, downloads, and deletes in
   await page.locator('#gallery-view').waitFor();
   await page.getByText('Saved signature', { exact: true }).waitFor();
   assert.equal(await tiles(page).count(), 1);
-  assert.equal(await page.locator('#saved-meta').textContent(), '1 saved');
+  assert.equal(await page.locator('#saved-meta').textContent(), 'Saved');
   await openTile(page, 0);
   assert.deepEqual(await downloadSaved(page), Buffer.from(original));
 
@@ -218,8 +225,10 @@ test('gallery migrates an existing profile and copies, downloads, and deletes in
   await page.getByRole('button', { name: 'Keep signature' }).click();
   assert.equal(await page.locator('#saved-view').isVisible(), true);
   await page.locator('#delete-one').click();
+  assert.match(await page.locator('#delete-detail').textContent(), /^Remove Signature · /);
   await page.getByRole('button', { name: 'Delete signature' }).click();
   await page.locator('#gallery-view').waitFor();
+  await page.waitForFunction(() => document.querySelector('#gallery-status').textContent === 'Signature deleted.');
   assert.equal(await tiles(page).count(), 1);
   await secondPanel.waitForFunction(() => document.querySelectorAll('#gallery .tile').length === 1);
   await openTile(page, 0);
@@ -235,6 +244,25 @@ test('gallery migrates an existing profile and copies, downloads, and deletes in
   ({ page } = await open());
   await page.locator('#empty').waitFor();
   assert.equal(await tiles(page).count(), 0);
+});
+
+test('storage failure is visible and retryable', { timeout: 45000 }, async (t) => {
+  const open = await desktopProfile(t);
+  const { context, page } = await open('/manifest.json');
+  await page.addInitScript(() => {
+    const original = IDBObjectStore.prototype.getAll;
+    window.__restoreStorage = () => { IDBObjectStore.prototype.getAll = original; };
+    IDBObjectStore.prototype.getAll = function () { throw new Error('Test storage failure'); };
+  });
+  const worker = context.serviceWorkers()[0];
+  await page.goto(new URL('/panel.html', worker.url()).href);
+  await page.locator('#empty-status').getByText('Couldn’t open local signature storage.').waitFor();
+  assert.equal(await page.locator('#empty').isVisible(), true);
+  assert.equal(await page.locator('#retry-storage').isVisible(), true);
+  await page.evaluate(() => window.__restoreStorage());
+  await page.locator('#retry-storage').click();
+  await page.waitForFunction(() => document.querySelector('#empty-status').textContent === '');
+  assert.equal(await page.locator('#retry-storage').isVisible(), false);
 });
 
 async function readQr(page) {

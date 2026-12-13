@@ -22,10 +22,12 @@ let detail = false;
 let replaceId;
 
 const caption = (signature) => signature.savedAt === undefined ? 'Saved signature' : dateOnly.format(signature.savedAt);
+const label = (signature) => signature.savedAt === undefined ? 'Saved signature' : `Signature · ${caption(signature)}`;
 
 function viewStatus(text) {
   element('saved-status').textContent = text;
   element('gallery-status').textContent = text;
+  element('empty-status').textContent = '';
 }
 
 function render() {
@@ -41,7 +43,7 @@ function render() {
   element('saved-meta').hidden = pairing || (!preview && !hasSignatures);
   if (preview) element('saved-meta').textContent = 'Preview';
   else if (saved) element('saved-meta').textContent = 'Saved';
-  else if (many) element('saved-meta').textContent = `${gallery.size} saved`;
+  else if (many) element('saved-meta').textContent = gallery.size === 1 ? 'Saved' : `${gallery.size} saved`;
 
   element('empty').hidden = !empty;
   element('review').hidden = !preview;
@@ -57,9 +59,7 @@ function render() {
     const entry = gallery.get(selectedId);
     if (entry) {
       element('saved-image').src = entry.url;
-      element('saved-date').textContent = entry.signature.savedAt === undefined
-        ? 'Saved signature'
-        : `Signature · ${caption(entry.signature)}`;
+      element('saved-date').textContent = label(entry.signature);
     }
   }
 
@@ -107,7 +107,7 @@ async function loadGallery() {
   try {
     const signatures = await readSignatures();
     if (read !== galleryRead) return false;
-    const hadGalleryFocus = element('gallery').contains(document.activeElement);
+    let hadGalleryFocus = element('gallery').contains(document.activeElement);
     for (const { url, tile } of gallery.values()) {
       URL.revokeObjectURL(url);
       tile.remove();
@@ -123,11 +123,19 @@ async function loadGallery() {
       deleteDialog.close();
       hadGalleryFocus = true;
     }
+    element('retry-storage').hidden = true;
+    viewStatus('');
     render();
     if (hadGalleryFocus) (gallery.get(selectedId)?.tile ?? element('capture')).focus();
     return true;
   } catch {
-    if (read === galleryRead) viewStatus('Couldn’t open local signature storage.');
+    if (read === galleryRead) {
+      const text = 'Couldn’t open local signature storage.';
+      viewStatus(text);
+      element('empty-status').textContent = text;
+      element('retry-storage').hidden = false;
+      render();
+    }
     return false;
   }
 }
@@ -163,8 +171,10 @@ function downloadSelected() {
 }
 
 function askDelete() {
-  if (busy || !selectedId) return;
+  const entry = gallery.get(selectedId);
+  if (busy || !entry) return;
   deleteId = selectedId;
+  element('delete-detail').textContent = `Remove ${label(entry.signature)} from your gallery.`;
   element('delete-status').textContent = '';
   deleteDialog.showModal();
 }
@@ -343,6 +353,7 @@ element('copy-selected').addEventListener('click', () => {
 element('download-one').addEventListener('click', downloadSelected);
 element('delete-one').addEventListener('click', askDelete);
 element('delete-selected').addEventListener('click', askDelete);
+element('retry-storage').addEventListener('click', () => void loadGallery());
 element('back-to-gallery').addEventListener('click', () => {
   detail = false;
   viewStatus('');
