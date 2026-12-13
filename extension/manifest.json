@@ -4,7 +4,19 @@
   "version": "0.1.0",
   "description": "Draw a signature on your phone and copy it as an image on your computer.",
   "permissions": ["sidePanel"],
-  "action": { "default_title": "Open Relay" },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Open Relay",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
   "background": { "service_worker": "background.js" },
   "side_panel": { "default_path": "panel.html" }
 }
