@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Relay",
+  "version": "0.1.0",
+  "description": "Draw a signature on your phone and copy it as an image on your computer.",
+  "permissions": ["sidePanel"],
+  "action": { "default_title": "Open Relay" },
+  "background": { "service_worker": "background.js" },
+  "side_panel": { "default_path": "panel.html" }
+}

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Relay</title>
+  <link rel="stylesheet" href="panel.css">
+  <script type="module" src="panel.js"></script>
+</head>
+<body>
+  <header><span class="wordmark">Relay</span></header>
+  <main>
+    <section id="empty">
+      <h1>Add your signature</h1>
+      <p>Draw on your phone, then save a copy here to paste into your documents.</p>
+      <button id="capture" class="primary" type="button" disabled>Capture signature</button>
+    </section>
+    <section id="pairing" hidden>
+      <h1>Sign on your phone</h1>
+      <p>Scan this code with your camera. It expires in five minutes.</p>
+      <div class="qr-frame" id="qr-frame" hidden>
+        <canvas id="qr" role="img" aria-label="QR code for the temporary Relay signing page"></canvas>
+      </div>
+      <button id="renew" class="primary" type="button" hidden>Get a new code</button>
+      <button id="cancel" type="button">Cancel capture</button>
+    </section>
+    <section id="review" hidden>
+      <h1>Preview signature</h1>
+      <div class="signature"><img id="preview-image" alt="Signature to review"></div>
+      <div class="actions">
+        <button id="save" class="primary" type="button">Save signature</button>
+        <button id="retake" type="button">Retake</button>
+        <button id="discard" type="button">Cancel capture</button>
+      </div>
+    </section>
+    <section id="saved" hidden>
+      <h2>Your signature</h2>
+      <div class="signature"><img id="saved-image" alt="Saved handwritten signature"></div>
+      <div class="actions">
+        <button id="copy" class="primary" type="button">Copy signature</button>
+        <button id="download" type="button">Download PNG</button>
+      </div>
+      <div class="actions" id="manage">
+        <button id="replace" type="button">Replace</button>
+        <button id="delete" type="button">Delete</button>
+      </div>
+      <div id="confirm-delete" hidden>
+        <p>Remove the saved signature from this browser profile?</p>
+        <div class="actions">
+          <button id="remove" type="button">Delete signature</button>
+          <button id="keep" type="button">Keep signature</button>
+        </div>
+      </div>
+      <p id="copy-status" class="status" role="status"></p>
+    </section>
+    <p id="status" class="status" role="status"></p>
+    <details>
+      <summary>Where your signature goes</summary>
+      <p>Your phone sends an encrypted image through a temporary Relay session. Once you save it, the image stays in this browser profile.</p>
+      <p>Copy signature writes the image to your system clipboard. Delete removes the copy saved in Relay. Your operating system and editor manage any copies there.</p>
+    </details>
+  </main>
+</body>
+</html>
