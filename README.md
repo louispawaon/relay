@@ -29,7 +29,7 @@ Connect a Git repository containing this project to Coolify and select the **Doc
 
 Point a hostname such as `relay.example.com` at your Coolify server. Add it as an HTTPS domain targeting container port `8787`, deploy, and confirm `https://relay.example.com/healthz` returns `ok`. [Coolify custom domains](https://coolify.io/docs/core/networking/domains)
 
-On your computer, run `npm ci` and `npm run build -- https://relay.example.com` using your real domain. Load or reload `dist/extension` in Chrome or Edge. The phone and the extension connect directly to Coolify’s HTTPS origin.
+On your computer, run `npm ci` and `npm run build -- https://relay.example.com` using your real domain. For the current Relay deployment, `npm run build:live` targets `https://relay.project1of1.com`. Load or reload `dist/extension` in Chrome or Edge. The phone and the extension connect directly to Coolify’s HTTPS origin.
 
 ## Host the relay on a VPS directly
 

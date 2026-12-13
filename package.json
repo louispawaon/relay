@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "node scripts/build.js",
+    "build:live": "node scripts/build.js https://relay.project1of1.com",
     "start": "node server/relay.js",
     "test": "node --test test/*.test.js",
     "test:browser": "node --test test/browser.mjs"
