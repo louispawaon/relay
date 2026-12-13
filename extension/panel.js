@@ -230,7 +230,8 @@ function offerNewCode(attempt, text) {
 }
 
 async function acknowledge(attempt) {
-  while (!attempt.cancelled && performance.now() < attempt.ends) {
+  const generation = attempt.generation ?? 0;
+  while (!attempt.cancelled && attempt.generation === generation && performance.now() < attempt.ends) {
     try {
       const response = await sessionRequest(attempt.session, 'POST', 'ack', true);
       if (response.status === 204 || response.status === 410) return;
@@ -248,8 +249,9 @@ async function receive(attempt) {
       const response = await sessionRequest(attempt.session, 'GET');
       if (response.status === 410) break;
       if (response.status === 200) sealed = new Uint8Array(await response.arrayBuffer());
-      else if (response.status === 204 && capture === attempt) message('Waiting for your phone…');
-      else if (capture === attempt) message('Trying to reconnect to Relay…');
+      else if (response.status === 204 && capture === attempt) {
+        message(attempt.retaken ? 'Draw again on your phone…' : 'Waiting for your phone…');
+      } else if (capture === attempt) message('Trying to reconnect to Relay…');
     } catch {
       if (capture === attempt) message('Trying to reconnect to Relay…');
     }
@@ -261,7 +263,6 @@ async function receive(attempt) {
         const bitmap = await createImageBitmap(blob);
         bitmap.close();
         if (capture !== attempt) return;
-        attempt.key = undefined;
         element('qr-frame').hidden = true;
         element('spinner').hidden = true;
         message('');
@@ -330,10 +331,49 @@ function beginReplace() {
   void startCapture();
 }
 
+async function retakeCapture() {
+  const attempt = capture;
+  if (!attempt?.session || attempt.ends <= performance.now()) {
+    void startCapture();
+    return;
+  }
+  if (busy) return;
+  busy = true;
+  attempt.generation = (attempt.generation ?? 0) + 1;
+  attempt.retaken = true;
+  render();
+  let reused = false;
+  try {
+    const response = await sessionRequest(attempt.session, 'POST', 'retake');
+    if (!response.ok) throw new Error('Could not reuse the session');
+    if (capture === attempt) {
+      showPreview(undefined);
+      element('qr-frame').hidden = false;
+      element('renew').hidden = true;
+      element('spinner').hidden = false;
+      message('Draw again on your phone…');
+      reused = true;
+    }
+  } catch {
+    if (capture === attempt) {
+      showPreview(undefined);
+      offerNewCode(attempt, 'Couldn’t reuse this session. Get a new code.');
+    }
+  } finally {
+    busy = false;
+    render();
+  }
+  if (reused && capture === attempt) {
+    element('cancel').focus();
+    void receive(attempt);
+  }
+}
+
 element('capture').addEventListener('click', beginNewCapture);
 element('new-signature').addEventListener('click', beginNewCapture);
 element('replace').addEventListener('click', beginReplace);
-for (const id of ['retake', 'renew']) element(id).addEventListener('click', () => void startCapture());
+element('renew').addEventListener('click', () => void startCapture());
+element('retake').addEventListener('click', () => void retakeCapture());
 for (const id of ['cancel', 'discard']) element(id).addEventListener('click', () => {
   discardCapture();
   replaceId = undefined;

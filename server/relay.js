@@ -7,7 +7,7 @@ import { MAX_PNG_BYTES, SEALED_OVERHEAD } from '../shared/protocol.js';
 const SESSION_TTL = 300_000;
 const MAX_SESSIONS = 256;
 const MAX_PAYLOAD_BYTES = MAX_PNG_BYTES + SEALED_OVERHEAD;
-const API = /^\/api\/sessions\/([A-Za-z0-9_-]{22})(\/ack)?$/;
+const API = /^\/api\/sessions\/([A-Za-z0-9_-]{22})(?:\/(ack|retake|state))?$/;
 const SIGN = /^\/sign\/([A-Za-z0-9_-]{22})$/;
 const STATIC = new Map([
   ['/phone/capture.css', 'text/css; charset=utf-8'],
@@ -171,18 +171,24 @@ export function createRelay({ now = Date.now } = {}) {
 
     const routeMatch = API.exec(url);
     if (!routeMatch) return reject(request, response, 404);
-    const [, id, ack] = routeMatch;
-    if (ack ? method !== 'POST' : !['GET', 'PUT', 'DELETE'].includes(method)) {
-      return reject(request, response, 405);
-    }
+    const [, id, operation] = routeMatch;
+    const allowed = operation === 'ack' || operation === 'retake'
+      ? method === 'POST'
+      : operation === 'state'
+        ? method === 'GET'
+        : ['GET', 'PUT', 'DELETE'].includes(method);
+    if (!allowed) return reject(request, response, 405);
     if (method === 'PUT' && !takeAttempt(request.socket.remoteAddress, 'upload', 30)) {
       return reject(request, response, 429);
     }
     const session = activeSession(id);
     if (!session) return reject(request, response, 410);
-    const token = method === 'PUT' ? session.uploadToken : session.receiveToken;
+    const token = method === 'PUT' || operation === 'state' ? session.uploadToken : session.receiveToken;
     if (!authorized(request, token)) return reject(request, response, 403);
 
+    if (operation === 'state') {
+      return reply(response, 200, JSON.stringify({ open: !session.acceptedDigest }), 'application/json');
+    }
     if (method === 'GET') {
       return session.payload
         ? reply(response, 200, session.payload, 'application/octet-stream')
@@ -192,7 +198,12 @@ export function createRelay({ now = Date.now } = {}) {
       remove(id);
       return reply(response, 204);
     }
-    if (ack) {
+    if (operation === 'retake') {
+      delete session.acceptedDigest;
+      delete session.payload;
+      return reply(response, 204);
+    }
+    if (operation === 'ack') {
       if (!session.acceptedDigest) return reply(response, 409);
       delete session.payload;
       return reply(response, 204);

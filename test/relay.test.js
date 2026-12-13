@@ -67,6 +67,39 @@ test('isolates credential roles, acknowledges once and safely accepts a lost-res
   assert.equal((await call(path, 'GET', receiveToken)).status, 204);
 });
 
+test('reuses a session after a desktop retake', async (t) => {
+  const { call, create, advance } = await start(t);
+  const { path, uploadToken, receiveToken } = await create();
+  const state = async () => (await call(`${path}/state`, 'GET', uploadToken)).json();
+
+  assert.equal((await call(`${path}/state`, 'GET', receiveToken)).status, 403);
+  assert.equal((await call(`${path}/state`, 'GET')).status, 403);
+  assert.deepEqual(await state(), { open: true });
+  assert.equal((await call(`${path}/retake`, 'POST', uploadToken)).status, 403);
+  assert.equal((await call(`${path}/retake`, 'POST')).status, 403);
+  assert.equal((await call(path, 'PUT', uploadToken, Buffer.alloc(40, 1))).status, 204);
+  assert.deepEqual(await state(), { open: false });
+  assert.equal((await call(`${path}/retake`, 'POST', receiveToken)).status, 204);
+  assert.deepEqual(await state(), { open: true });
+  assert.equal((await call(path, 'PUT', uploadToken, Buffer.alloc(40, 2))).status, 204);
+  const download = await call(path, 'GET', receiveToken);
+  assert.equal(download.status, 200);
+  assert.deepEqual(Buffer.from(await download.arrayBuffer()), Buffer.alloc(40, 2));
+  assert.equal((await call(`${path}/ack`, 'POST', receiveToken)).status, 204);
+  assert.deepEqual(await state(), { open: false });
+  assert.equal((await call(`${path}/retake`, 'POST', receiveToken)).status, 204);
+  assert.deepEqual(await state(), { open: true });
+  assert.equal((await call(path, 'PUT', uploadToken, Buffer.alloc(40, 3))).status, 204);
+  const third = await call(path, 'GET', receiveToken);
+  assert.equal(third.status, 200);
+  assert.deepEqual(Buffer.from(await third.arrayBuffer()), Buffer.alloc(40, 3));
+  assert.equal((await call(`${path}/ack`, 'POST', receiveToken)).status, 204);
+  assert.deepEqual(await state(), { open: false });
+  advance(300_000);
+  assert.equal((await call(`${path}/state`, 'GET', uploadToken)).status, 410);
+  assert.equal((await call(`${path}/retake`, 'POST', receiveToken)).status, 410);
+});
+
 test('accepts one concurrent upload and expires at five minutes', async (t) => {
   const { call, create, advance } = await start(t);
   const { path, id, uploadToken, receiveToken } = await create();

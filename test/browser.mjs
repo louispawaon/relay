@@ -440,16 +440,7 @@ test('QR pairing integrates the desktop extension, phone capture, retry, expiry,
   await backToGallery(page);
 
   await page.locator('#new-signature').click();
-  const retaken = await readQr(page);
-  await phone.goto(retaken.href);
-  await phone.locator('#signature[aria-disabled="false"]').waitFor();
-  await touch(phone);
-  await phone.locator('#send').click();
-  await page.locator('#preview-image').waitFor();
-  await page.locator('#retake').click();
   const expired = await readQr(page);
-  assert.notEqual(expired.pathname, retaken.pathname);
-  assert.equal(await page.locator('#preview-image').isVisible(), false);
   assert.equal(await tiles(page).count(), 2);
   now += 300_000;
   const expiredResponse = await phone.goto(expired.href);
@@ -499,6 +490,42 @@ async function downloadSavedAfterOpen(page, index) {
   const bytes = await downloadSaved(page);
   return bytes;
 }
+
+test('retake reuses the session and resets the phone canvas', { timeout: 45000 }, async (t) => {
+  const server = createRelay();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => {
+    server.close(resolve);
+    server.closeAllConnections();
+  }));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const open = await desktopProfile(t, origin);
+  const { page } = await open();
+  await page.locator('#empty').waitFor();
+  await page.getByRole('button', { name: 'Add signature' }).click();
+  const qr = await readQr(page);
+  const phone = await phonePage(t);
+  await phone.goto(qr.href);
+  await phone.locator('#signature[aria-disabled="false"]').waitFor();
+  await touch(phone);
+  await phone.locator('#send').click();
+  await page.locator('#preview-image').waitFor();
+  assert.equal(await phone.locator('#steps').getAttribute('data-active'), '3');
+  await page.locator('#retake').click();
+  const reused = await readQr(page);
+  assert.equal(reused.pathname, qr.pathname);
+  assert.equal(await page.locator('#countdown').isVisible(), true);
+  await phone.locator('#signature[aria-disabled="false"]').waitFor();
+  await phone.getByText('Retake requested. Draw again.').waitFor();
+  assert.equal(await phone.locator('#steps').getAttribute('data-active'), '2');
+  assert.equal(await phone.locator('#send').isDisabled(), true);
+  await touch(phone, 0.25);
+  await touch(phone, 0.75);
+  await phone.locator('#send').click();
+  await page.locator('#preview-image').waitFor();
+  await page.locator('#save').click();
+  await page.locator('#saved-view').waitFor();
+});
 
 test('phone cancel stops the capture locally', { timeout: 45000 }, async (t) => {
   const server = createRelay();
