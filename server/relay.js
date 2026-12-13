@@ -14,9 +14,10 @@ const STATIC = new Map([
   ['/phone/capture.js', 'text/javascript; charset=utf-8'],
   ['/phone/drawing.js', 'text/javascript; charset=utf-8'],
   ['/shared/protocol.js', 'text/javascript; charset=utf-8'],
+  ['/fonts/allo-variable.woff2', 'font/woff2'],
 ]);
 const HTML = 'text/html; charset=utf-8';
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const SCRUB_FRAGMENT = "history.replaceState(null, '', location.pathname);";
 const SCRUB_HASH = createHash('sha256').update(SCRUB_FRAGMENT).digest('base64');
 const EXPIRED_CSP = CSP.replace("script-src 'self'", `script-src 'sha256-${SCRUB_HASH}'`);

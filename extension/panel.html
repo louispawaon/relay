@@ -25,6 +25,7 @@
         </svg>
         <span id="countdown-value">05:00</span>
       </span>
+      <span class="meta" id="saved-meta" hidden></span>
     </header>
     <main>
       <section id="pairing" class="pairing" hidden aria-labelledby="pairing-title">
@@ -44,39 +45,79 @@
         </div>
         <button id="renew" class="primary" type="button" hidden>Get a new code</button>
       </section>
-      <div id="library" class="library">
-        <h1>Signatures</h1>
-        <p id="empty" hidden>Draw on your phone, then save a copy here to paste into your documents.</p>
-        <button id="capture" class="primary" type="button" disabled>Add signature</button>
-        <section id="review" class="review" hidden aria-labelledby="review-title">
-          <h2 id="review-title">Preview signature</h2>
-          <div class="signature"><img id="preview-image" alt="Signature to review"></div>
+      <section id="empty" class="view" hidden aria-labelledby="empty-title">
+        <div class="view-inner">
+          <h1 id="empty-title">Saved signatures</h1>
+          <p class="lead">Draw on your phone, then save a copy here to paste into your documents.</p>
+          <button id="capture" class="primary" type="button" disabled>Add signature</button>
+        </div>
+      </section>
+      <section id="review" class="view" hidden aria-labelledby="review-title">
+        <div class="view-inner">
+          <h1 id="review-title">Your signature</h1>
+          <p class="lead">Review it, then save it to your gallery.</p>
+          <figure class="sig-card" data-state="preview">
+            <div class="sig-paper"><img id="preview-image" alt="Signature to review"></div>
+            <figcaption>Not saved yet</figcaption>
+          </figure>
+          <p id="review-status" class="status" role="status"></p>
           <div class="actions">
             <button id="save" class="primary" type="button">Save signature</button>
-            <button id="retake" type="button">Retake</button>
-            <button id="discard" type="button">Cancel capture</button>
+            <div class="row">
+              <button id="retake" type="button">Retake</button>
+              <button id="discard" type="button">Cancel capture</button>
+            </div>
           </div>
-          <p id="review-status" class="status" role="status"></p>
-        </section>
-        <p id="gallery-status" class="status" role="status"></p>
-        <ul id="gallery" role="list" aria-label="Saved signatures" hidden></ul>
-      </div>
+        </div>
+      </section>
+      <section id="saved-view" class="view" hidden aria-labelledby="saved-title">
+        <div class="view-inner">
+          <h1 id="saved-title">Your signature</h1>
+          <p class="lead">Copy it into a document, or download the PNG.</p>
+          <figure class="sig-card" data-state="saved">
+            <div class="sig-paper"><img id="saved-image" alt="Saved handwritten signature"></div>
+            <figcaption id="saved-date"></figcaption>
+          </figure>
+          <p id="saved-status" class="status" role="status"></p>
+          <div class="actions">
+            <button id="copy-one" class="primary" type="button">Copy signature</button>
+            <button id="download-one" type="button">Download PNG</button>
+            <div class="row">
+              <button id="replace" type="button">Replace</button>
+              <button id="delete-one" class="danger" type="button">Delete</button>
+            </div>
+          </div>
+          <button id="back-to-gallery" class="quiet" type="button">All signatures</button>
+        </div>
+      </section>
+      <section id="gallery-view" class="view" hidden aria-labelledby="gallery-title">
+        <div class="view-inner">
+          <h1 id="gallery-title">Saved signatures</h1>
+          <p class="lead">Pick one to copy, or capture a new signature.</p>
+          <div id="gallery" class="gallery" role="group" aria-label="Saved signatures"></div>
+          <p id="gallery-status" class="status" role="status"></p>
+          <div class="actions">
+            <button id="copy-selected" class="primary" type="button">Copy signature</button>
+            <div class="row">
+              <button id="new-signature" type="button">New signature</button>
+              <button id="delete-selected" class="danger" type="button">Delete</button>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
     <footer id="pairing-footer" hidden>
       <button id="cancel" type="button">Cancel</button>
     </footer>
   </div>
-  <template id="gallery-entry">
-    <li class="entry">
-      <div class="signature"><img alt="Handwritten signature"></div>
-      <p class="saved-date"></p>
-      <div class="actions">
-        <button class="primary copy" type="button">Copy signature</button>
-        <button class="download" type="button">Download PNG</button>
-        <button class="delete" type="button">Delete</button>
-      </div>
-      <p class="copy-status status" role="status"></p>
-    </li>
+  <template id="gallery-tile">
+    <button class="tile" type="button" aria-pressed="false">
+      <span class="tile-thumb"><img alt="Saved handwritten signature"></span>
+      <span class="tile-meta">
+        <span class="tile-name">Signature</span>
+        <span class="tile-date"></span>
+      </span>
+    </button>
   </template>
   <dialog id="confirm-delete" aria-labelledby="delete-title">
     <h2 id="delete-title">Delete signature?</h2>

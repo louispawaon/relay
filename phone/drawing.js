@@ -26,8 +26,8 @@ export function createDrawing(canvas, changed) {
   let pointer = null;
   let locked = true;
 
-  ink.fillStyle = '#18252f';
-  ink.strokeStyle = '#18252f';
+  ink.fillStyle = '#141817';
+  ink.strokeStyle = '#141817';
   ink.lineWidth = INK_WIDTH;
   ink.lineCap = 'round';
 

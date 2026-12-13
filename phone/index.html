@@ -8,27 +8,42 @@
     <script type="module" src="/phone/capture.js"></script>
   </head>
   <body>
-    <main>
-      <header>
-        <p class="wordmark">Relay</p>
-        <h1>Draw your signature</h1>
-        <p id="drawing-instructions">Use your finger or a stylus. You’ll review it on your computer.</p>
+    <div class="screen">
+      <header class="top">
+        <span class="logo">
+          <svg class="logo-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M8.5 26V7.5C8.5 6.7 9.2 6 10 6H16.5C21 6 23.8 8.8 23.8 13C23.8 17.2 21 20 16.5 20H8.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M16 20L23.5 27" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"></path>
+            <circle cx="27" cy="29" r="2.1" fill="var(--accent)"></circle>
+          </svg>
+          <span class="logo-word">Relay<span class="logo-stop">.</span></span>
+        </span>
       </header>
-      <section aria-label="Signature pad">
-        <div class="pad">
-          <canvas id="signature" width="960" height="600" aria-label="Draw your signature" aria-describedby="drawing-instructions" aria-disabled="true">
+      <main class="capture">
+        <h1>Draw your signature</h1>
+        <ol class="steps" id="steps" data-active="2" aria-label="Signature progress">
+          <li class="seg">Scan</li>
+          <li class="seg" aria-current="step">Draw</li>
+          <li class="seg">Send</li>
+        </ol>
+        <p id="drawing-instructions" class="lead">Use a finger or a stylus.</p>
+        <section class="pad" aria-label="Signature pad">
+          <canvas id="signature" width="960" height="900" aria-label="Draw your signature" aria-describedby="drawing-instructions" aria-disabled="true">
             This browser cannot display the signing pad. Open your Relay QR code in a supported browser.
           </canvas>
-        </div>
+        </section>
         <div class="edit-actions">
           <button id="undo" type="button" disabled>Undo</button>
           <button id="clear" type="button" disabled>Clear</button>
         </div>
-      </section>
-      <footer>
-        <button id="send" type="button" disabled>Send to computer</button>
+      </main>
+      <footer class="capture-footer">
+        <div class="actions">
+          <button id="cancel" type="button">Cancel</button>
+          <button id="send" type="button" disabled>Send to computer</button>
+        </div>
         <p id="status" role="status">Opening your signing session…</p>
       </footer>
-    </main>
+    </div>
   </body>
 </html>

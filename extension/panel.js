@@ -7,7 +7,7 @@ const element = (id) => document.getElementById(id);
 const message = (text) => { element('status').textContent = text; };
 const pause = () => new Promise((resolve) => setTimeout(resolve, 1000));
 const storageUpdates = new BroadcastChannel('signature-storage');
-const savedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
+const dateOnly = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const deleteDialog = element('confirm-delete');
 const gallery = new Map();
 
@@ -17,18 +17,56 @@ let previewUrl;
 let busy = false;
 let deleteId;
 let galleryRead = 0;
+let selectedId;
+let detail = false;
+let replaceId;
+
+const caption = (signature) => signature.savedAt === undefined ? 'Saved signature' : dateOnly.format(signature.savedAt);
+
+function viewStatus(text) {
+  element('saved-status').textContent = text;
+  element('gallery-status').textContent = text;
+}
 
 function render() {
   const pairing = Boolean(capture) && !preview;
-  element('library').hidden = pairing;
+  const hasSignatures = gallery.size > 0;
+  const saved = !pairing && !preview && hasSignatures && detail;
+  const many = !pairing && !preview && hasSignatures && !detail;
+  const empty = !pairing && !preview && !hasSignatures;
+
   element('pairing').hidden = !pairing;
   element('pairing-footer').hidden = !pairing;
   element('countdown').hidden = !pairing;
+  element('saved-meta').hidden = pairing || (!preview && !hasSignatures);
+  if (preview) element('saved-meta').textContent = 'Preview';
+  else if (saved) element('saved-meta').textContent = 'Saved';
+  else if (many) element('saved-meta').textContent = `${gallery.size} saved`;
+
+  element('empty').hidden = !empty;
   element('review').hidden = !preview;
-  element('empty').hidden = gallery.size > 0 || Boolean(preview || capture);
-  element('capture').hidden = Boolean(preview || capture);
-  element('gallery').hidden = gallery.size === 0;
-  for (const id of ['save', 'retake', 'discard', 'remove', 'keep']) element(id).disabled = busy;
+  element('saved-view').hidden = !saved;
+  element('gallery-view').hidden = !many;
+
+  for (const [id, { tile }] of gallery) {
+    tile.setAttribute('aria-pressed', String(id === selectedId));
+    tile.disabled = busy;
+  }
+
+  if (saved) {
+    const entry = gallery.get(selectedId);
+    if (entry) {
+      element('saved-image').src = entry.url;
+      element('saved-date').textContent = entry.signature.savedAt === undefined
+        ? 'Saved signature'
+        : `Signature · ${caption(entry.signature)}`;
+    }
+  }
+
+  for (const id of ['save', 'retake', 'discard', 'remove', 'keep', 'copy-one', 'download-one', 'replace',
+    'delete-one', 'copy-selected', 'new-signature', 'delete-selected', 'back-to-gallery']) {
+    element(id).disabled = busy;
+  }
   if (pairing) updateCountdown();
 }
 
@@ -39,45 +77,29 @@ function updateCountdown() {
   element('countdown-value').textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-function focusGallery() {
-  const copy = element('gallery').querySelector('.copy');
-  (copy ?? element(preview ? 'save' : capture ? 'cancel' : 'capture')).focus();
+function focusCurrent() {
+  if (capture && !preview) element('cancel').focus();
+  else if (preview) element('save').focus();
+  else if (detail) element('copy-one').focus();
+  else if (gallery.size) (gallery.get(selectedId)?.tile ?? element('copy-selected')).focus();
+  else element('capture').focus();
 }
 
-function addGalleryEntry(signature) {
-  const row = element('gallery-entry').content.firstElementChild.cloneNode(true);
+function addTile(signature) {
+  const tile = element('gallery-tile').content.firstElementChild.cloneNode(true);
   const url = URL.createObjectURL(signature.blob);
-  row.querySelector('img').src = url;
-  const caption = row.querySelector('.saved-date');
-  caption.id = `signature-date-${signature.id}`;
-  caption.textContent = signature.savedAt === undefined ? 'Saved signature' : savedDate.format(signature.savedAt);
-  for (const button of row.querySelectorAll('button')) button.setAttribute('aria-describedby', caption.id);
-
-  row.querySelector('.copy').addEventListener('click', async () => {
-    const status = row.querySelector('.copy-status');
-    status.textContent = '';
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': signature.blob })]);
-      status.textContent = 'Signature copied.';
-    } catch {
-      status.textContent = 'Couldn’t copy. Try again or download the PNG.';
-    }
-  });
-  row.querySelector('.download').addEventListener('click', () => {
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'signature.png';
-    link.click();
-  });
-  row.querySelector('.delete').addEventListener('click', () => {
+  tile.querySelector('img').src = url;
+  tile.querySelector('.tile-date').textContent = caption(signature);
+  tile.addEventListener('click', () => {
     if (busy) return;
-    deleteId = signature.id;
-    element('delete-status').textContent = '';
-    deleteDialog.showModal();
+    selectedId = signature.id;
+    detail = true;
+    viewStatus('');
+    render();
+    element('copy-one').focus();
   });
-
-  gallery.set(signature.id, { row, url });
-  element('gallery').prepend(row);
+  gallery.set(signature.id, { signature, url, tile });
+  element('gallery').prepend(tile);
 }
 
 async function loadGallery() {
@@ -85,27 +107,27 @@ async function loadGallery() {
   try {
     const signatures = await readSignatures();
     if (read !== galleryRead) return false;
-    const savedIds = new Set(signatures.map(({ id }) => id));
-    let restoreFocus = false;
-    for (const [id, { row, url }] of gallery) {
-      if (savedIds.has(id)) continue;
-      restoreFocus ||= row.contains(document.activeElement);
+    const hadGalleryFocus = element('gallery').contains(document.activeElement);
+    for (const { url, tile } of gallery.values()) {
       URL.revokeObjectURL(url);
-      row.remove();
-      gallery.delete(id);
+      tile.remove();
     }
-    for (const signature of signatures) {
-      if (!gallery.has(signature.id)) addGalleryEntry(signature);
+    gallery.clear();
+    for (const signature of signatures) addTile(signature);
+    const ids = new Set(signatures.map(({ id }) => id));
+    if (!ids.has(selectedId)) {
+      selectedId = signatures.at(-1)?.id;
+      detail = false;
     }
-    if (deleteDialog.open && !savedIds.has(deleteId)) {
+    if (deleteDialog.open && !ids.has(deleteId)) {
       deleteDialog.close();
-      restoreFocus = true;
+      hadGalleryFocus = true;
     }
     render();
-    if (restoreFocus) focusGallery();
+    if (hadGalleryFocus) (gallery.get(selectedId)?.tile ?? element('capture')).focus();
     return true;
   } catch {
-    if (read === galleryRead) element('gallery-status').textContent = 'Couldn’t open local signature storage.';
+    if (read === galleryRead) viewStatus('Couldn’t open local signature storage.');
     return false;
   }
 }
@@ -117,8 +139,34 @@ export function showPreview(signature) {
   if (previewUrl) element('preview-image').src = previewUrl;
   else element('preview-image').removeAttribute('src');
   element('review-status').textContent = '';
-  element('gallery-status').textContent = '';
+  viewStatus('');
   render();
+}
+
+async function copySignature(entry, status) {
+  status.textContent = '';
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': entry.signature.blob })]);
+    status.textContent = 'Signature copied.';
+  } catch {
+    status.textContent = 'Couldn’t copy. Try again or download the PNG.';
+  }
+}
+
+function downloadSelected() {
+  const entry = gallery.get(selectedId);
+  if (!entry || busy) return;
+  const link = document.createElement('a');
+  link.href = entry.url;
+  link.download = 'signature.png';
+  link.click();
+}
+
+function askDelete() {
+  if (busy || !selectedId) return;
+  deleteId = selectedId;
+  element('delete-status').textContent = '';
+  deleteDialog.showModal();
 }
 
 function drawQr(text) {
@@ -259,11 +307,49 @@ async function startCapture() {
   }
 }
 
-for (const id of ['capture', 'retake', 'renew']) element(id).addEventListener('click', startCapture);
+function beginNewCapture() {
+  replaceId = undefined;
+  detail = false;
+  void startCapture();
+}
+
+function beginReplace() {
+  if (!selectedId) return;
+  replaceId = selectedId;
+  detail = false;
+  void startCapture();
+}
+
+element('capture').addEventListener('click', beginNewCapture);
+element('new-signature').addEventListener('click', beginNewCapture);
+element('replace').addEventListener('click', beginReplace);
+for (const id of ['retake', 'renew']) element(id).addEventListener('click', () => void startCapture());
 for (const id of ['cancel', 'discard']) element(id).addEventListener('click', () => {
   discardCapture();
-  element('capture').focus();
+  replaceId = undefined;
+  detail = false;
+  render();
+  focusCurrent();
 });
+
+element('copy-one').addEventListener('click', () => {
+  const entry = gallery.get(selectedId);
+  if (entry) void copySignature(entry, element('saved-status'));
+});
+element('copy-selected').addEventListener('click', () => {
+  const entry = gallery.get(selectedId);
+  if (entry) void copySignature(entry, element('gallery-status'));
+});
+element('download-one').addEventListener('click', downloadSelected);
+element('delete-one').addEventListener('click', askDelete);
+element('delete-selected').addEventListener('click', askDelete);
+element('back-to-gallery').addEventListener('click', () => {
+  detail = false;
+  viewStatus('');
+  render();
+  (gallery.get(selectedId)?.tile ?? element('capture')).focus();
+});
+
 addEventListener('pagehide', () => {
   if (capture) capture.cancelled = true;
   cancelRelay(capture);
@@ -276,12 +362,26 @@ element('save').addEventListener('click', async () => {
   render();
   try {
     const id = await addSignature(preview);
+    let replaced = false;
+    if (replaceId) {
+      try {
+        await deleteSignature(replaceId);
+        replaced = true;
+      } catch {
+        // The new signature is already saved; keep both rather than losing either.
+      }
+      replaceId = undefined;
+    }
     capture = undefined;
     showPreview(undefined);
     message('');
     storageUpdates.postMessage('changed');
-    if (await loadGallery()) element('gallery-status').textContent = 'Signature saved.';
-    gallery.get(id)?.row.querySelector('.copy').focus();
+    selectedId = id;
+    detail = true;
+    if (await loadGallery()) {
+      viewStatus(replaced ? 'Signature replaced.' : 'Signature saved.');
+      element('copy-one').focus();
+    }
   } catch {
     element('review-status').textContent = 'Couldn’t save the signature. Try again.';
   } finally {
@@ -298,15 +398,16 @@ element('remove').addEventListener('click', async () => {
   try {
     await deleteSignature(deleteId);
     storageUpdates.postMessage('changed');
-    if (await loadGallery()) element('gallery-status').textContent = 'Signature deleted.';
+    if (await loadGallery()) viewStatus('Signature deleted.');
     if (deleteDialog.open) deleteDialog.close();
   } catch {
-    element(deleteDialog.open ? 'delete-status' : 'gallery-status').textContent = 'Couldn’t delete the signature. Try again.';
+    if (deleteDialog.open) element('delete-status').textContent = 'Couldn’t delete the signature. Try again.';
+    else viewStatus('Couldn’t delete the signature. Try again.');
   } finally {
     busy = false;
     render();
     if (deleteDialog.open) element('keep').focus();
-    else if (document.activeElement === document.body) focusGallery();
+    else focusCurrent();
   }
 });
 

@@ -15,6 +15,7 @@ export async function buildExtension(rawOrigin, output = defaultOutput) {
 
   await mkdir(output, { recursive: true });
   await cp(new URL('extension/', root), output, { recursive: true });
+  await cp(new URL('fonts/', root), new URL('fonts/', output), { recursive: true });
   await mkdir(new URL('shared/', output), { recursive: true });
   await cp(new URL('shared/protocol.js', root), new URL('shared/protocol.js', output));
   await cp(new URL('node_modules/qrcode-generator/dist/qrcode.mjs', root), new URL('qrcode.mjs', output));

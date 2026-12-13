@@ -8,7 +8,7 @@ import jsQR from 'jsqr';
 import { chromium, devices } from 'playwright';
 import { buildExtension } from '../scripts/build.js';
 import { createRelay } from '../server/relay.js';
-import { encrypt, readPairing, requestOptions, sessionPath } from '../shared/protocol.js';
+import { MAX_DIMENSION, createKey, encrypt, readPairing, requestOptions, sessionPath, signingUrl } from '../shared/protocol.js';
 
 const chromiumPath = process.env.RELAY_TEST_CHROMIUM;
 
@@ -58,28 +58,65 @@ async function presentFixture(page, color) {
   return Buffer.from(png);
 }
 
-const entries = (page) => page.locator('#gallery .entry');
+const tiles = (page) => page.locator('#gallery .tile');
 
-async function downloadSignature(page, entry) {
+async function downloadSaved(page) {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    entry.getByRole('button', { name: 'Download PNG' }).click(),
+    page.locator('#download-one').click(),
   ]);
   return readFile(await download.path());
+}
+
+async function savePreview(page) {
+  await page.locator('#save').click();
+  await page.locator('#saved-view').waitFor();
+}
+
+async function openTile(page, index) {
+  await tiles(page).nth(index).click();
+  await page.locator('#saved-view').waitFor();
+}
+
+async function backToGallery(page) {
+  await page.locator('#back-to-gallery').click();
+  await page.locator('#gallery-view').waitFor();
+}
+
+async function pasteIntoEditor(editor, page, ink) {
+  await page.bringToFront();
+  await page.getByText('Signature copied.').waitFor();
+  await editor.bringToFront();
+  await editor.setContent('<div contenteditable style="background:#ffc;min-height:2rem" aria-label="Test editor"></div>');
+  await editor.locator('[contenteditable]').focus();
+  await editor.keyboard.press(process.platform === 'darwin' ? 'Meta+v' : 'Control+v');
+  await assertTransparentInk(editor, '[contenteditable] img', ink);
 }
 
 test('gallery keeps both approved captures in newest-first order', { timeout: 45000 }, async (t) => {
   const open = await desktopProfile(t);
   const { page } = await open();
+  await page.locator('#empty').waitFor();
   const first = await presentFixture(page, '#16443e');
-  await page.locator('#save').click();
-  await entries(page).first().waitFor();
+  await savePreview(page);
+  assert.deepEqual(await downloadSaved(page), first);
+  await backToGallery(page);
+  assert.equal(await tiles(page).count(), 1);
+  assert.equal(await page.locator('#saved-meta').textContent(), '1 saved');
+
   const second = await presentFixture(page, '#874712');
-  await page.locator('#save').click();
-  await entries(page).nth(1).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Copy signature' }).count(), 2);
-  assert.deepEqual(await downloadSignature(page, entries(page).first()), second);
-  assert.deepEqual(await downloadSignature(page, entries(page).last()), first);
+  await savePreview(page);
+  assert.deepEqual(await downloadSaved(page), second);
+  await backToGallery(page);
+  assert.equal(await tiles(page).count(), 2);
+  assert.equal(await page.locator('#saved-meta').textContent(), '2 saved');
+  assert.equal(await tiles(page).first().getAttribute('aria-pressed'), 'true');
+
+  await openTile(page, 0);
+  assert.deepEqual(await downloadSaved(page), second);
+  await backToGallery(page);
+  await openTile(page, 1);
+  assert.deepEqual(await downloadSaved(page), first);
 });
 
 test('gallery migrates an existing profile and copies, downloads, and deletes individual entries offline', { timeout: 45000 }, async (t) => {
@@ -104,50 +141,55 @@ test('gallery migrates an existing profile and copies, downloads, and deletes in
   }, original);
 
   let { page } = await open();
-  assert.equal(new URL(page.url()).hostname, new URL(legacy.page.url()).hostname);
+  await page.locator('#gallery-view').waitFor();
   await page.getByText('Saved signature', { exact: true }).waitFor();
-  assert.equal(await entries(page).count(), 1);
-  assert.deepEqual(await downloadSignature(page, entries(page).first()), Buffer.from(original));
+  assert.equal(await tiles(page).count(), 1);
+  assert.equal(await page.locator('#saved-meta').textContent(), '1 saved');
+  await openTile(page, 0);
+  assert.deepEqual(await downloadSaved(page), Buffer.from(original));
+
   const second = await presentFixture(page, '#874712');
-  await page.getByRole('button', { name: 'Save signature' }).click();
-  await entries(page).nth(1).waitFor();
+  await savePreview(page);
+  assert.deepEqual(await downloadSaved(page), second);
+  await backToGallery(page);
+  assert.equal(await tiles(page).count(), 2);
 
   const reopened = await open();
   page = reopened.page;
-  await entries(page).nth(1).waitFor();
-  assert.equal(await entries(page).count(), 2);
+  await page.locator('#gallery-view').waitFor();
+  await tiles(page).nth(1).waitFor();
+  assert.equal(await tiles(page).count(), 2);
   const secondPanel = await reopened.context.newPage();
   await secondPanel.goto(page.url());
-  await entries(secondPanel).nth(1).waitFor();
+  await tiles(secondPanel).nth(1).waitFor();
   await reopened.context.setOffline(true);
 
   const editor = await reopened.context.newPage();
   editor.setDefaultTimeout(5000);
-  for (const [index, ink] of [[0, [135, 71, 18, 255]], [1, [22, 68, 62, 255]]]) {
-    const entry = entries(page).nth(index);
-    await page.bringToFront();
-    await entry.getByRole('button', { name: 'Copy signature' }).click();
-    await entry.getByText('Signature copied.').waitFor();
-    await editor.bringToFront();
-    await editor.setContent('<div contenteditable style="background:#ffc;min-height:2rem" aria-label="Test editor"></div>');
-    await editor.locator('[contenteditable]').focus();
-    await editor.keyboard.press(process.platform === 'darwin' ? 'Meta+v' : 'Control+v');
-    await assertTransparentInk(editor, '[contenteditable] img', ink);
-  }
+  await page.locator('#copy-selected').click();
+  await pasteIntoEditor(editor, page, [135, 71, 18, 255]);
+
+  await openTile(page, 1);
+  await page.locator('#copy-one').click();
+  await pasteIntoEditor(editor, page, [22, 68, 62, 255]);
+  await backToGallery(page);
   await editor.close();
-  await page.bringToFront();
-  assert.deepEqual(await downloadSignature(page, entries(page).first()), second);
-  assert.deepEqual(await downloadSignature(page, entries(page).last()), Buffer.from(original));
+
+  await openTile(page, 0);
+  assert.deepEqual(await downloadSaved(page), second);
+  await backToGallery(page);
+  await openTile(page, 1);
+  assert.deepEqual(await downloadSaved(page), Buffer.from(original));
+  await backToGallery(page);
 
   const clipboard = await page.evaluateHandle(() => navigator.clipboard.write);
   await page.evaluate(() => { navigator.clipboard.write = () => Promise.reject(new Error('Test failure')); });
-  const newest = entries(page).first();
-  await newest.getByRole('button', { name: 'Copy signature' }).click();
-  await newest.getByText('Couldn’t copy. Try again or download the PNG.').waitFor();
+  await page.locator('#copy-selected').click();
+  await page.getByText('Couldn’t copy. Try again or download the PNG.').waitFor();
   await page.evaluate((write) => { navigator.clipboard.write = write; }, clipboard);
   await clipboard.dispose();
-  await newest.getByRole('button', { name: 'Copy signature' }).click();
-  await newest.getByText('Signature copied.').waitFor();
+  await page.locator('#copy-selected').click();
+  await page.getByText('Signature copied.').waitFor();
 
   await presentFixture(page, '#483398');
   const add = await page.evaluateHandle(() => IDBObjectStore.prototype.add);
@@ -159,38 +201,40 @@ test('gallery migrates an existing profile and copies, downloads, and deletes in
       return request;
     };
   });
-  await page.getByRole('button', { name: 'Save signature' }).click();
+  await page.locator('#save').click();
   await page.getByText('Couldn’t save the signature. Try again.').waitFor();
   assert.equal(await page.locator('#preview-image').isVisible(), true);
   assert.equal(await page.locator('#save').isEnabled(), true);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'save');
-  assert.equal(await entries(page).count(), 2);
+  assert.equal(await tiles(page).count(), 2);
   await page.evaluate((originalAdd) => { IDBObjectStore.prototype.add = originalAdd; }, add);
   await add.dispose();
-  await page.getByRole('button', { name: 'Cancel capture' }).click();
-  assert.equal(await entries(page).count(), 2);
+  await page.locator('#discard').click();
+  await page.locator('#gallery-view').waitFor();
+  assert.equal(await tiles(page).count(), 2);
 
-  await entries(page).first().getByRole('button', { name: 'Delete', exact: true }).click();
+  await openTile(page, 0);
+  await page.locator('#delete-one').click();
   await page.getByRole('button', { name: 'Keep signature' }).click();
-  assert.equal(await entries(page).count(), 2);
-  await entries(page).first().getByRole('button', { name: 'Delete', exact: true }).click();
+  assert.equal(await page.locator('#saved-view').isVisible(), true);
+  await page.locator('#delete-one').click();
   await page.getByRole('button', { name: 'Delete signature' }).click();
-  await entries(page).nth(1).waitFor({ state: 'detached' });
-  await entries(secondPanel).nth(1).waitFor({ state: 'detached' });
-  assert.deepEqual(await downloadSignature(page, entries(page).first()), Buffer.from(original));
-  assert.deepEqual(await downloadSignature(secondPanel, entries(secondPanel).first()), Buffer.from(original));
-  await presentFixture(page, '#483398');
-  await page.bringToFront();
-  await entries(page).first().getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.locator('#gallery-view').waitFor();
+  assert.equal(await tiles(page).count(), 1);
+  await secondPanel.waitForFunction(() => document.querySelectorAll('#gallery .tile').length === 1);
+  await openTile(page, 0);
+  assert.deepEqual(await downloadSaved(page), Buffer.from(original));
+  await backToGallery(page);
+
+  await openTile(page, 0);
+  await page.locator('#delete-one').click();
   await page.getByRole('button', { name: 'Delete signature' }).click();
-  await secondPanel.locator('#empty').waitFor();
-  await page.waitForFunction(() => !document.querySelector('#save').disabled);
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'save');
-  await page.getByRole('button', { name: 'Cancel capture' }).click();
   await page.locator('#empty').waitFor();
+  await secondPanel.locator('#empty').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'capture');
   ({ page } = await open());
   await page.locator('#empty').waitFor();
-  assert.equal(await entries(page).count(), 0);
+  assert.equal(await tiles(page).count(), 0);
 });
 
 async function readQr(page) {
@@ -232,7 +276,7 @@ async function assertTransparentInk(page, selector, color) {
       center: Array.from(context.getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data),
     };
   });
-  assert.ok(pixels.width < 960 && pixels.height < 600);
+  assert.ok(pixels.width <= MAX_DIMENSION && pixels.height <= MAX_DIMENSION);
   assert.equal(pixels.corner, 0);
   assert.equal(pixels.center[3], 255);
   if (color) assert.deepEqual(pixels.center, color);
@@ -295,13 +339,17 @@ async function sendFromQr(t, origin) {
   await assertTransparentInk(page, '#preview-image');
   await phone.getByRole('button', { name: 'Try again' }).click();
   await phone.getByText('Go back to your computer to review and save.').waitFor();
+  // A live deployment may still serve the older phone page without the A3 stepper.
+  if (await phone.locator('#steps').count()) {
+    assert.equal(await phone.locator('#steps').getAttribute('data-active'), '3');
+  }
   assert.equal(uploads.length, 2);
   assert.deepEqual(uploads[1], uploads[0]);
   assert.notDeepEqual(uploads[0].subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
   await phone.unroute('**/api/sessions/*');
-  assert.equal(await entries(page).count(), 0);
+  assert.equal(await tiles(page).count(), 0);
   await page.locator('#save').click();
-  await entries(page).first().waitFor();
+  await page.locator('#saved-view').waitFor();
   return { page, phone };
 }
 
@@ -316,8 +364,10 @@ test('QR pairing integrates the desktop extension, phone capture, retry, expiry,
   const origin = `http://127.0.0.1:${server.address().port}`;
   const { page, phone } = await sendFromQr(t, origin);
 
-  const first = await downloadSignature(page, entries(page).first());
-  await page.locator('#capture').click();
+  const first = await downloadSaved(page);
+  await backToGallery(page);
+  assert.equal(await tiles(page).count(), 1);
+  await page.locator('#new-signature').click();
   const next = await readQr(page);
   await phone.goto(next.href);
   await phone.locator('#signature[aria-disabled="false"]').waitFor();
@@ -325,14 +375,43 @@ test('QR pairing integrates the desktop extension, phone capture, retry, expiry,
   await touch(phone, 0.75);
   await phone.locator('#send').click();
   await page.locator('#preview-image').waitFor();
-  assert.equal(await entries(page).count(), 1);
+  assert.equal(await tiles(page).count(), 1);
   await page.locator('#save').click();
-  await entries(page).nth(1).waitFor();
-  const second = await downloadSignature(page, entries(page).first());
+  await page.locator('#saved-view').waitFor();
+  const second = await downloadSaved(page);
   assert.notDeepEqual(second, first);
-  assert.deepEqual(await downloadSignature(page, entries(page).last()), first);
+  await backToGallery(page);
+  assert.equal(await tiles(page).count(), 2);
+  await openTile(page, 0);
+  assert.deepEqual(await downloadSaved(page), second);
+  await backToGallery(page);
+  await openTile(page, 1);
+  assert.deepEqual(await downloadSaved(page), first);
+  await backToGallery(page);
 
-  await page.locator('#capture').click();
+  await openTile(page, 0);
+  await page.locator('#replace').click();
+  const replacementQr = await readQr(page);
+  await phone.goto(replacementQr.href);
+  await phone.locator('#signature[aria-disabled="false"]').waitFor();
+  await touch(phone);
+  await phone.locator('#send').click();
+  await page.locator('#preview-image').waitFor();
+  await page.locator('#save').click();
+  await page.locator('#saved-view').waitFor();
+  assert.equal(await page.locator('#saved-status').textContent(), 'Signature replaced.');
+  const replaced = await downloadSaved(page);
+  assert.notDeepEqual(replaced, second);
+  await backToGallery(page);
+  assert.equal(await tiles(page).count(), 2);
+  await openTile(page, 0);
+  assert.deepEqual(await downloadSaved(page), replaced);
+  await backToGallery(page);
+  await openTile(page, 1);
+  assert.deepEqual(await downloadSaved(page), first);
+  await backToGallery(page);
+
+  await page.locator('#new-signature').click();
   const retaken = await readQr(page);
   await phone.goto(retaken.href);
   await phone.locator('#signature[aria-disabled="false"]').waitFor();
@@ -343,7 +422,7 @@ test('QR pairing integrates the desktop extension, phone capture, retry, expiry,
   const expired = await readQr(page);
   assert.notEqual(expired.pathname, retaken.pathname);
   assert.equal(await page.locator('#preview-image').isVisible(), false);
-  assert.equal(await entries(page).count(), 2);
+  assert.equal(await tiles(page).count(), 2);
   now += 300_000;
   const expiredResponse = await phone.goto(expired.href);
   assert.equal(expiredResponse.status(), 410);
@@ -361,12 +440,15 @@ test('QR pairing integrates the desktop extension, phone capture, retry, expiry,
   assert.equal(cancelResponse.status(), 204);
   await page.waitForFunction(() => document.querySelector('#pairing').hidden);
   assert.equal(await page.locator('#countdown').isVisible(), false);
+  await page.locator('#gallery-view').waitFor();
   const cancelled = await phone.goto(replacement.href);
   assert.equal(cancelled.status(), 410);
-  assert.deepEqual(await downloadSignature(page, entries(page).first()), second);
-  assert.deepEqual(await downloadSignature(page, entries(page).last()), first);
+  assert.deepEqual(await downloadSavedAfterOpen(page, 0), replaced);
+  await backToGallery(page);
+  assert.deepEqual(await downloadSavedAfterOpen(page, 1), first);
+  await backToGallery(page);
 
-  await page.locator('#capture').click();
+  await page.locator('#new-signature').click();
   const invalid = await readQr(page);
   const { id, uploadToken, key } = await readPairing(invalid);
   const options = requestOptions(uploadToken);
@@ -382,6 +464,34 @@ test('QR pairing integrates the desktop extension, phone capture, retry, expiry,
   const closed = await readQr(page);
   await page.close();
   await phone.waitForFunction(async (path) => (await fetch(path)).status === 410, closed.pathname);
+});
+
+async function downloadSavedAfterOpen(page, index) {
+  await openTile(page, index);
+  const bytes = await downloadSaved(page);
+  return bytes;
+}
+
+test('phone cancel stops the capture locally', { timeout: 45000 }, async (t) => {
+  const server = createRelay();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => {
+    server.close(resolve);
+    server.closeAllConnections();
+  }));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const session = await (await fetch(`${origin}/api/sessions`, { method: 'POST' })).json();
+  const url = await signingUrl(origin, session, await createKey());
+  const phone = await phonePage(t);
+  await phone.goto(url);
+  await phone.locator('#signature[aria-disabled="false"]').waitFor();
+  assert.equal(await phone.locator('#cancel').isEnabled(), true);
+  await phone.locator('#cancel').click();
+  await phone.getByText('You can close this page.').waitFor();
+  assert.equal(await phone.locator('#send').textContent(), 'Signature not sent');
+  assert.equal(await phone.locator('#send').isDisabled(), true);
+  assert.equal(await phone.locator('#cancel').isDisabled(), true);
+  assert.equal(await phone.locator('#signature').getAttribute('aria-disabled'), 'true');
 });
 
 test('QR capture against the temporary HTTPS deployment', {

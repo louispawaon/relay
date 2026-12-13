@@ -6,8 +6,10 @@ history.replaceState(null, '', location.pathname);
 
 const undo = document.querySelector('#undo');
 const clear = document.querySelector('#clear');
+const cancel = document.querySelector('#cancel');
 const send = document.querySelector('#send');
 const status = document.querySelector('#status');
+const steps = document.querySelector('#steps');
 const canvas = document.querySelector('#signature');
 const drawing = createDrawing(canvas, syncControls);
 
@@ -20,7 +22,18 @@ function syncControls() {
   undo.disabled = !ready;
   clear.disabled = !ready;
   send.disabled = !ready && state !== 'retry';
+  cancel.disabled = state === 'opening' || state === 'sending' || state === 'ended';
 }
+
+function setStep(active) {
+  steps.dataset.active = String(active);
+  for (const [index, step] of [...steps.children].entries()) {
+    if (index + 1 === active) step.setAttribute('aria-current', 'step');
+    else step.removeAttribute('aria-current');
+  }
+}
+
+syncControls();
 
 function update(next, label, message) {
   state = next;
@@ -38,6 +51,10 @@ function end(label, message) {
 
 undo.addEventListener('click', () => drawing.undo());
 clear.addEventListener('click', () => drawing.clear());
+cancel.addEventListener('click', () => {
+  if (state === 'opening' || state === 'sending' || state === 'ended') return;
+  end('Signature not sent', 'You can close this page.');
+});
 send.addEventListener('click', async () => {
   if (state !== 'retry' && (state !== 'ready' || !drawing.hasInk)) return;
   update('sending', 'Sending…', 'Preparing your signature for transfer.');
@@ -63,6 +80,7 @@ send.addEventListener('click', async () => {
     });
     switch (response.status) {
       case 204:
+        setStep(3);
         end('Sent to computer', 'Go back to your computer to review and save.');
         return;
       case 403:
