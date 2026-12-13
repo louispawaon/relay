@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Sign with Relay</title>
+    <link rel="stylesheet" href="/phone/capture.css">
+    <script type="module" src="/phone/capture.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="wordmark">Relay</p>
+        <h1>Draw your signature</h1>
+        <p id="drawing-instructions">Use your finger or a stylus. You’ll review it on your computer.</p>
+      </header>
+      <section aria-label="Signature pad">
+        <div class="pad">
+          <canvas id="signature" width="960" height="600" aria-label="Draw your signature" aria-describedby="drawing-instructions" aria-disabled="true">
+            This browser cannot display the signing pad. Open your Relay QR code in a supported browser.
+          </canvas>
+        </div>
+        <div class="edit-actions">
+          <button id="undo" type="button" disabled>Undo</button>
+          <button id="clear" type="button" disabled>Clear</button>
+        </div>
+      </section>
+      <footer>
+        <button id="send" type="button" disabled>Send to computer</button>
+        <p id="status" role="status">Opening your signing session…</p>
+      </footer>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,117 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #18252f;
+  background: #f6f4ef;
+  --accent: #086357;
+  --muted: #50616a;
+  --line: #d6ddd7;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+main {
+  max-width: 40rem;
+  margin-inline: auto;
+  padding: max(1.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+
+header { margin-bottom: 1.5rem; }
+
+.wordmark {
+  margin: 0 0 1.75rem;
+  color: var(--accent);
+  font-size: 1.125rem;
+  font-weight: 750;
+  letter-spacing: -.04em;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.9rem, 7vw, 2.75rem);
+  font-weight: 680;
+  letter-spacing: -.055em;
+  line-height: 1.07;
+}
+
+#drawing-instructions, #status {
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+#drawing-instructions { margin: .65rem 0 0; }
+
+.pad {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: .8rem;
+  background: #fff;
+  overflow: hidden;
+}
+
+.pad::before {
+  content: "";
+  position: absolute;
+  inset: 68% 10% auto;
+  border-top: 1px dashed var(--line);
+  pointer-events: none;
+}
+
+canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+canvas[aria-disabled="true"] { cursor: default; }
+
+.edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: .5rem;
+  margin-top: .65rem;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: .55rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+  background: #fff;
+  color: #18252f;
+  font: inherit;
+  font-weight: 620;
+  cursor: pointer;
+}
+
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+button:disabled {
+  color: #586760;
+  background: #eeefeb;
+  cursor: default;
+}
+
+footer { margin-top: 1.1rem; }
+
+#send {
+  width: 100%;
+  min-height: 3rem;
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+#send:disabled {
+  color: #465c53;
+  background: #dce6df;
+  border-color: #dce6df;
+}
+
+#status { margin: .7rem 0 0; min-height: 2.9em; }
