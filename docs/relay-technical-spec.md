@@ -10,11 +10,11 @@ The support target is current desktop Chrome and Edge on macOS and Windows, with
 
 ## User flow
 
-1. **Request capture.** Open Relay from the browser toolbar. Choose **Add signature** to display a QR code in the side panel. A browser tab with the document can stay open alongside it.
-2. **Sign on the phone.** Scan the code, draw with a finger, and use **Undo** or **Clear** if needed. Tap **Send to computer** when the signature looks right. Enable sending after the first visible mark.
-3. **Register on desktop.** Preview the signature against a checkerboard. Choose **Save signature** to add an entry to the gallery or **Retake** to discard the preview and start a fresh capture. The gallery shows saved signatures newest first, with thumbnails and saved dates. Existing entries stay available during a capture.
-4. **Paste where needed.** Choose **Copy signature** on an entry, then paste in the editor with **⌘V** or **Ctrl+V**. **Download PNG** on that entry saves the same image for editors that accept uploads. The editor supplies sizing and placement controls after paste.
-5. **Manage saved signatures.** Choose **Add signature** to capture another one. Choose **Delete** on an entry and confirm to remove that saved copy from the gallery. A previous copy in the system clipboard or a document is managed by the OS or destination editor.
+1. **Request capture.** Open Relay from the browser toolbar, identified by the Relay mark. Choose **Add signature** to display a QR code in the side panel. A browser tab with the document can stay open alongside it.
+2. **Sign on the phone.** Scan the code, draw with a finger, and use **Undo** or **Clear** if needed. Tap **Send to computer** when the signature looks right. Enable sending after the first visible mark. The phone capture uses the Precision paper pad and the Scan/Draw/Send stepper.
+3. **Register on desktop.** Preview the signature on the paper card. Choose **Save signature** to open the saved-signature view, or **Retake** to discard the preview and start a fresh capture. The saved view offers **Copy signature**, **Download PNG**, **Replace**, and **Delete**, with **All signatures** returning to the gallery. The gallery shows saved signatures newest first in a two-column tile grid; selecting a tile opens its saved view.
+4. **Paste where needed.** Choose **Copy signature** in the saved view or the gallery, then paste in the editor with **⌘V** or **Ctrl+V**. **Download PNG** in the saved view saves the same image for editors that accept uploads. The editor supplies sizing and placement controls after paste.
+5. **Manage saved signatures.** Choose **New signature** in the gallery to capture another, **Replace** in the saved view to swap the current signature, or **Delete** in either view and confirm. A previous copy in the system clipboard or a document is managed by the OS or destination editor.
 
 ## Approaches considered
 
