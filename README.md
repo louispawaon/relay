@@ -19,7 +19,7 @@ npm run build -- https://your-test-origin.example
 
 Use the origin your proxy prints. With `npm run build` alone, the extension targets loopback for tests on one computer. Enable developer mode in the browser’s extensions page, choose **Load unpacked**, and select `dist/extension`. Open Relay from the toolbar. Reload the extension after rebuilding for a different origin.
 
-Choose **Capture signature**, scan the QR with your phone, draw, and choose **Send to computer**. On desktop, choose **Save signature**. **Copy signature** puts the image on the system clipboard, and **Download PNG** saves the same image. **Delete** removes Relay’s stored signature from the browser profile. Copies in the clipboard and in documents are managed by the system and editor.
+Choose **Add signature**, scan the QR with your phone, draw, and choose **Send to computer**. On desktop, choose **Save signature** to add it to the gallery. Each entry has **Copy signature**, **Download PNG**, and **Delete**. The gallery stays in your browser profile. Reloading an existing unpacked installation at the same path brings its saved signature into the gallery. Copies in the clipboard and in documents are managed by the system and editor.
 
 The relay keeps temporary sessions in memory. Run one instance for this test build. Restarting it ends captures in progress. The [pairing contract](docs/relay-protocol.md) describes the endpoint behavior and the deployment boundary.
 

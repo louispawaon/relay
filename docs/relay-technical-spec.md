@@ -1,6 +1,6 @@
 # Relay technical spec
 
-*First release · December 12, 2026 · Draft for review*
+*First release and signature gallery · December 13, 2026 · Draft for review*
 
 ## Product goal
 
@@ -10,11 +10,11 @@ The support target is current desktop Chrome and Edge on macOS and Windows, with
 
 ## User flow
 
-1. **Request capture.** Open Relay from the browser toolbar. Choose **Capture signature** to display a QR code in the side panel. A browser tab with the document can stay open alongside it.
+1. **Request capture.** Open Relay from the browser toolbar. Choose **Add signature** to display a QR code in the side panel. A browser tab with the document can stay open alongside it.
 2. **Sign on the phone.** Scan the code, draw with a finger, and use **Undo** or **Clear** if needed. Tap **Send to computer** when the signature looks right. Enable sending after the first visible mark.
-3. **Register on desktop.** Preview the signature against a checkerboard. Choose **Save signature** to register it or **Retake** to discard the preview and start a fresh capture. The extension saves one reusable signature per browser profile and shows it when Relay reopens.
-4. **Paste where needed.** Click **Copy signature**, then paste in the editor with **⌘V** or **Ctrl+V**. Offer **Download PNG** on the same screen for editors that accept image upload. The editor supplies sizing and placement controls after paste.
-5. **Manage the saved signature.** Choose **Replace** to capture another one. The existing signature stays available until the replacement is saved. Choose **Delete** to remove Relay’s stored copy. A previous copy in the system clipboard or a document is managed by the OS or destination editor.
+3. **Register on desktop.** Preview the signature against a checkerboard. Choose **Save signature** to add an entry to the gallery or **Retake** to discard the preview and start a fresh capture. The gallery shows saved signatures newest first, with thumbnails and saved dates. Existing entries stay available during a capture.
+4. **Paste where needed.** Choose **Copy signature** on an entry, then paste in the editor with **⌘V** or **Ctrl+V**. **Download PNG** on that entry saves the same image for editors that accept uploads. The editor supplies sizing and placement controls after paste.
+5. **Manage saved signatures.** Choose **Add signature** to capture another one. Choose **Delete** on an entry and confirm to remove that saved copy from the gallery. A previous copy in the system clipboard or a document is managed by the OS or destination editor.
 
 ## Approaches considered
 
@@ -62,7 +62,7 @@ sequenceDiagram
 
 ## Local storage and copy
 
-The extension stores the PNG as a blob in its origin’s IndexedDB, along with a schema version and its pixel dimensions. Saving or replacing the signature is one transaction. Pending previews stay in memory. The saved image persists across browser restarts and stays within the browser profile. Release copy should describe that boundary plainly, including the scope of **Delete** and the fact that **Copy signature** places the image on the system clipboard. [Extension storage](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies)
+The extension stores each gallery PNG as a blob in its origin’s IndexedDB, along with the schema version, pixel dimensions, and saved date. Each save or delete uses one transaction, and pending previews stay in memory. Gallery entries persist across browser restarts and stay within the browser profile. On an in-place upgrade, the first build’s saved signature becomes one gallery entry with its original PNG and a plain label. Open Relay panels in the same profile reflect adds and deletes. Release copy should describe that boundary plainly, including the scope of **Delete** and the fact that **Copy signature** places the selected image on the system clipboard. [Extension storage](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies)
 
 Copy `image/png` in response to the desktop click. Confirm success only after the clipboard write resolves. On failure, keep the signature available and offer retry and download. Use PNG alpha for transparency and keep the original aspect ratio when cropping or downscaling. The capture and output dimensions, ink rendering, polling cadence, and hosting provider can be selected during implementation.
 
@@ -70,8 +70,8 @@ Copy `image/png` in response to the desktop click. Confirm success only after th
 
 - **Device coverage.** Test iPhone Safari and Android Chrome against desktop Chrome and Edge on both macOS and Windows. Complete a capture with phone and desktop on different networks.
 - **Paste and transparency.** Paste the stored signature into an editable Google Doc and a Google Slides presentation. Over a colored background, the image shows ink and a transparent surround. The result is an editable image object the user can resize. Download yields the same transparent image when clipboard writing or image paste is unavailable. [Google Docs and Slides paste help](https://support.google.com/docs/answer/161768) · [Image upload help](https://support.google.com/docs/answer/97447)
-- **Reuse.** Save a signature, restart the browser, and copy it without pairing again. Cancelling a replacement preserves the old signature. A successful replacement overwrites it, and deletion returns Relay to its empty state after restart.
+- **Reuse.** Save two signatures, restart the browser, and copy either one without pairing again. Cancelling another capture leaves the gallery intact. Deleting an entry removes only that copy across open panels. Deleting the last entry returns Relay to its empty state after restart. Verify the first build’s stored PNG survives an in-place upgrade and appears once. [Gallery acceptance](oneup/signature-gallery.md#acceptance-and-verification)
 - **Failure recovery.** A mistimed scan of an expired QR points the user back to a fresh QR. An interrupted upload can retry with the drawing still present. A lost response or repeated phone tap creates at most one desktop preview. Cancellation clears the pending capture without changing the registered signature.
 - **Transfer boundaries.** The phone token cannot retrieve stored bytes, a session cannot retrieve another session’s payload, and the service receives only an encrypted image. Relay payloads clear on acknowledgment or expiry. The release’s store listing and in-product disclosure explain the transfer, local registration, and deletion. [Chrome Web Store user data policy](https://developer.chrome.com/docs/webstore/program-policies/policies)
 
-Future versions can consider direct Docs insertion, live stroke preview, and multiple saved signatures. This release covers placing a handwritten image for personal use. An identity-verified signing workflow with audit records would have distinct requirements.
+Future versions can consider direct Docs insertion and live stroke preview. This release covers placing handwritten images for personal use. An identity-verified signing workflow with audit records would have distinct requirements.
