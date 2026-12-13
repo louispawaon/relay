@@ -19,12 +19,24 @@ let deleteId;
 let galleryRead = 0;
 
 function render() {
+  const pairing = Boolean(capture) && !preview;
+  element('library').hidden = pairing;
+  element('pairing').hidden = !pairing;
+  element('pairing-footer').hidden = !pairing;
+  element('countdown').hidden = !pairing;
+  element('review').hidden = !preview;
   element('empty').hidden = gallery.size > 0 || Boolean(preview || capture);
   element('capture').hidden = Boolean(preview || capture);
-  element('pairing').hidden = !capture || Boolean(preview);
-  element('review').hidden = !preview;
   element('gallery').hidden = gallery.size === 0;
   for (const id of ['save', 'retake', 'discard', 'remove', 'keep']) element(id).disabled = busy;
+  if (pairing) updateCountdown();
+}
+
+function updateCountdown() {
+  if (!capture) return;
+  const remaining = Math.max(0, (capture.ends ?? performance.now() + 300_000) - performance.now());
+  const seconds = Math.ceil(remaining / 1000);
+  element('countdown-value').textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 function focusGallery() {
@@ -104,6 +116,7 @@ export function showPreview(signature) {
   previewUrl = preview ? URL.createObjectURL(preview.blob) : undefined;
   if (previewUrl) element('preview-image').src = previewUrl;
   else element('preview-image').removeAttribute('src');
+  element('review-status').textContent = '';
   render();
 }
 
@@ -116,9 +129,9 @@ function drawQr(text) {
   const scale = 6;
   canvas.width = canvas.height = (count + 8) * scale;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = '#FFFCF5';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#15242b';
+  ctx.fillStyle = '#141817';
   for (let row = 0; row < count; row++) {
     for (let column = 0; column < count; column++) {
       if (code.isDark(row, column)) ctx.fillRect((column + 4) * scale, (row + 4) * scale, scale, scale);
@@ -141,15 +154,19 @@ function discardCapture() {
   cancelRelay(capture);
   capture = undefined;
   showPreview(undefined);
+  element('review-status').textContent = '';
   message('');
 }
 
 function offerNewCode(attempt, text) {
   if (capture !== attempt) return;
   attempt.key = undefined;
+  attempt.ends = performance.now();
   element('qr-frame').hidden = true;
   element('renew').hidden = false;
+  element('spinner').hidden = true;
   message(text);
+  updateCountdown();
   element('renew').focus();
 }
 
@@ -187,6 +204,7 @@ async function receive(attempt) {
         if (capture !== attempt) return;
         attempt.key = undefined;
         element('qr-frame').hidden = true;
+        element('spinner').hidden = true;
         message('');
         showPreview({ blob, ...dimensions });
         element('save').focus();
@@ -208,9 +226,11 @@ async function startCapture() {
   capture = attempt;
   element('qr-frame').hidden = true;
   element('renew').hidden = true;
+  element('spinner').hidden = false;
+  element('review-status').textContent = '';
+  message('Creating a pairing code…');
   render();
   element('cancel').focus();
-  message('Creating a pairing code…');
 
   try {
     attempt.key = await createKey();
@@ -228,6 +248,7 @@ async function startCapture() {
     if (capture !== attempt) return;
     drawQr(url);
     attempt.ends = performance.now() + 300_000;
+    updateCountdown();
     element('qr-frame').hidden = false;
     message('Waiting for your phone…');
     void receive(attempt);
@@ -250,6 +271,7 @@ addEventListener('pagehide', () => {
 element('save').addEventListener('click', async () => {
   if (!preview || busy) return;
   busy = true;
+  element('review-status').textContent = '';
   render();
   try {
     const id = await addSignature(preview);
@@ -260,7 +282,7 @@ element('save').addEventListener('click', async () => {
     if (await loadGallery()) element('gallery-status').textContent = 'Signature saved.';
     gallery.get(id)?.row.querySelector('.copy').focus();
   } catch {
-    message('Couldn’t save the signature. Try again.');
+    element('review-status').textContent = 'Couldn’t save the signature. Try again.';
   } finally {
     busy = false;
     render();
@@ -288,5 +310,6 @@ element('remove').addEventListener('click', async () => {
 });
 
 storageUpdates.addEventListener('message', loadGallery);
+setInterval(updateCountdown, 1000);
 await loadGallery();
 element('capture').disabled = false;

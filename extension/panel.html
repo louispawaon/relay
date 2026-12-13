@@ -8,38 +8,64 @@
   <script type="module" src="panel.js"></script>
 </head>
 <body>
-  <header><span class="wordmark">Relay</span></header>
-  <main>
-    <h1>Signatures</h1>
-    <p id="empty" hidden>Draw on your phone, then save a copy here to paste into your documents.</p>
-    <button id="capture" class="primary" type="button" disabled>Add signature</button>
-    <section id="pairing" hidden>
-      <h2>Sign on your phone</h2>
-      <p>Scan this code with your camera. It expires in five minutes.</p>
-      <div class="qr-frame" id="qr-frame" hidden>
-        <canvas id="qr" role="img" aria-label="QR code for the temporary Relay signing page"></canvas>
+  <div class="app">
+    <header>
+      <span class="logo">
+        <svg class="logo-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <path d="M8.5 26V7.5C8.5 6.7 9.2 6 10 6H16.5C21 6 23.8 8.8 23.8 13C23.8 17.2 21 20 16.5 20H8.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"></path>
+          <path d="M16 20L23.5 27" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"></path>
+          <circle cx="27" cy="29" r="2.1" fill="var(--accent)"></circle>
+        </svg>
+        <span class="logo-word">Relay<span class="logo-stop">.</span></span>
+      </span>
+      <span class="meta" id="countdown" hidden>
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.2" stroke="currentColor" stroke-width="1.3"></circle>
+          <path d="M8 4.6V8l2.3 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path>
+        </svg>
+        <span id="countdown-value">05:00</span>
+      </span>
+    </header>
+    <main>
+      <section id="pairing" class="pairing" hidden aria-labelledby="pairing-title">
+        <h1 id="pairing-title">Create signature</h1>
+        <ol class="steps" aria-label="Signature progress">
+          <li class="seg" aria-current="step">Scan</li>
+          <li class="seg">Draw</li>
+          <li class="seg">Send</li>
+        </ol>
+        <p class="lead">Scan the QR code with your phone to draw it.</p>
+        <div class="qr-card" id="qr-frame" hidden>
+          <canvas id="qr" role="img" aria-label="QR code for the temporary Relay signing page"></canvas>
+        </div>
+        <div class="waiting">
+          <span class="spinner" id="spinner" aria-hidden="true"></span>
+          <p id="status" role="status"></p>
+        </div>
+        <button id="renew" class="primary" type="button" hidden>Get a new code</button>
+      </section>
+      <div id="library" class="library">
+        <h1>Signatures</h1>
+        <p id="empty" hidden>Draw on your phone, then save a copy here to paste into your documents.</p>
+        <button id="capture" class="primary" type="button" disabled>Add signature</button>
+        <section id="review" class="review" hidden aria-labelledby="review-title">
+          <h2 id="review-title">Preview signature</h2>
+          <div class="signature"><img id="preview-image" alt="Signature to review"></div>
+          <div class="actions">
+            <button id="save" class="primary" type="button">Save signature</button>
+            <button id="retake" type="button">Retake</button>
+            <button id="discard" type="button">Cancel capture</button>
+          </div>
+          <p id="review-status" class="status" role="status"></p>
+        </section>
+        <p id="gallery-status" class="status" role="status"></p>
+        <ul id="gallery" role="list" aria-label="Saved signatures" hidden></ul>
       </div>
-      <button id="renew" class="primary" type="button" hidden>Get a new code</button>
-      <button id="cancel" type="button">Cancel capture</button>
-    </section>
-    <section id="review" hidden>
-      <h2>Preview signature</h2>
-      <div class="signature"><img id="preview-image" alt="Signature to review"></div>
-      <div class="actions">
-        <button id="save" class="primary" type="button">Save signature</button>
-        <button id="retake" type="button">Retake</button>
-        <button id="discard" type="button">Cancel capture</button>
-      </div>
-    </section>
-    <p id="status" class="status" role="status"></p>
-    <p id="gallery-status" class="status" role="status"></p>
-    <ul id="gallery" role="list" aria-label="Saved signatures" hidden></ul>
-    <details>
-      <summary>Where your signature goes</summary>
-      <p>Your phone sends one encrypted image through a temporary Relay session. Saved signatures stay in this browser profile.</p>
-      <p>Copy signature writes the selected image to your system clipboard. Delete removes that entry from Relay. Your operating system and editor manage any copies there.</p>
-    </details>
-  </main>
+    </main>
+    <footer id="pairing-footer" hidden>
+      <button id="cancel" type="button">Cancel</button>
+    </footer>
+  </div>
   <template id="gallery-entry">
     <li class="entry">
       <div class="signature"><img alt="Handwritten signature"></div>
@@ -58,7 +84,7 @@
     <p id="delete-status" class="status" role="status"></p>
     <form method="dialog" class="actions">
       <button id="keep" type="submit" autofocus>Keep signature</button>
-      <button id="remove" type="button">Delete signature</button>
+      <button id="remove" class="danger" type="button">Delete signature</button>
     </form>
   </dialog>
 </body>

@@ -253,6 +253,9 @@ async function sendFromQr(t, origin) {
   });
   await page.locator('#empty').waitFor();
   await page.getByRole('button', { name: 'Add signature' }).click();
+  await page.locator('#pairing').waitFor();
+  assert.match(await page.locator('#countdown-value').textContent(), /^0[0-5]:\d\d$/);
+  assert.equal(await page.locator('.seg[aria-current="step"]').textContent(), 'Scan');
   let url;
   try {
     url = await readQr(page);
@@ -339,12 +342,13 @@ test('QR pairing integrates the desktop extension, phone capture, retry, expiry,
   assert.notEqual(expired.pathname, retaken.pathname);
   assert.equal(await page.locator('#preview-image').isVisible(), false);
   assert.equal(await entries(page).count(), 2);
-  assert.deepEqual(await downloadSignature(page, entries(page).first()), second);
   now += 300_000;
   const expiredResponse = await phone.goto(expired.href);
   assert.equal(expiredResponse.status(), 410);
   await phone.getByText('This QR code has expired').waitFor();
   await phone.waitForFunction(() => !location.hash);
+  await page.locator('#renew').waitFor();
+  assert.equal(await page.locator('#countdown-value').textContent(), '00:00');
   await page.locator('#renew').click();
   const replacement = await readQr(page);
   assert.notEqual(replacement.pathname, expired.pathname);
@@ -354,6 +358,7 @@ test('QR pairing integrates the desktop extension, phone capture, retry, expiry,
   ]);
   assert.equal(cancelResponse.status(), 204);
   await page.waitForFunction(() => document.querySelector('#pairing').hidden);
+  assert.equal(await page.locator('#countdown').isVisible(), false);
   const cancelled = await phone.goto(replacement.href);
   assert.equal(cancelled.status(), 410);
   assert.deepEqual(await downloadSignature(page, entries(page).first()), second);
