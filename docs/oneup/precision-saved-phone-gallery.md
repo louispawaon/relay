@@ -1,6 +1,6 @@
 # Relay precision saved, phone, gallery, and icon scope
 
-- **Stage** `ready for review`
+- **Stage** `ready for founder review`
 - **Updated** 2026-12-13
 - **Brief agreed** 2026-12-13 09:43 UTC. The founder asked to “implement the rest of the A* frames” and “include the icon as well in this run.” Scope covers Doop A2 (Saved), A3 (Phone), A4 (Gallery), the Precision view model that connects them, and the extension icon. Marketing and A1 pairing remain as delivered.
 - **First product change** 2026-12-13 09:47 UTC. The shared font and phone/panel views were rebuilt after this record was created at 09:43 UTC.
@@ -55,7 +55,8 @@ The side panel opens to the saved-signature gallery when signatures exist, shows
 - **F2 — fixed.** An initial storage read failure left every view hidden. The empty view now shows the storage message and a **Try again** button; `loadGallery` renders on failure, and a browser test restores storage and retries.
 - **F3 — fixed.** The one-signature gallery header now reads `Saved`, matching the product model and the A2 header; the assertions use `Saved`.
 - **F4 — fixed.** The delete dialog now names the selected signature and date instead of the generic “Remove this signature.”
-- **Re-review** Requested from the same independent reviewer for `1ff439a` and this record; pending.
+- **Re-review** `Ready for founder review` on `1ff439a` / `7a44457` by the same independent reviewer. F1–F4 pass: delete reports `Signature deleted.` with the correct count/focus; the initial read failure shows the empty-view message and working **Try again**; the one-signature header is `Saved`; the dialog names the selected date. Tests: 9/9 Node; 6 browser tests (5 pass, 1 skip); 6/6 live. A1 pairing, phone, icons, build, fonts, and marketing are untouched by the fix.
+- **Non-blocking observations** The **Try again** button recovers the tested read failure; an `indexedDB.open` failure still needs a panel reload because `storage.js` caches the open promise. Starting Add signature from the failure state and cancelling can leave the retry button visible. The last-delete confirmation is not surfaced in the empty view. The dialog can add `aria-describedby="delete-detail"`. These await founder acceptance or a small polish pass.
 
 ## Completion evidence
 
@@ -64,6 +65,6 @@ The side panel opens to the saved-signature gallery when signatures exist, shows
 - **Final tests after fixes** `npm test` → 9 tests, 9 pass. `npm run test:browser` → 6 tests, 5 pass, 1 skipped (`QR capture against the temporary HTTPS deployment`). `RELAY_TEST_ORIGIN=https://relay.project1of1.com npm run test:browser` → 6 tests, 6 pass. The QR test covers capture, retry, replace, expiry at `00:00`, renewal, cancellation, save, and the Allo assertion. The phone-cancel test covers the local stop; the storage test covers the visible failure and retry; the gallery tests cover both delete paths and their status.
 - **Build** `npm run build:live` produced `dist/extension` with `RELAY_ORIGIN=https://relay.project1of1.com`, the four icons, the shared Allo font and OFL, shared protocol, QR library, config, and panel files. The phone page is served from `phone/` by the relay, not copied into the extension.
 - **Live deployment note** The live server still serves the older phone page until the new relay is deployed; the panel and phone API remain compatible, and the live test passes. The live test’s stepper assertion is conditional on the newer phone page.
-- **Review** Independent review `Fixes required`; F1–F4 fixed in `1ff439a`; re-review requested and pending.
-- **Gaps** Physical iPhone/Android checks were not rerun. The new phone page and A3 styling require a relay redeploy. Marketing remains out of scope. Founder visual sign-off on A2/A3/A4 and the A2 back link is pending. Independent re-review of the fixes is pending.
-- **Next action** Independent re-review of `1ff439a` and this record, then founder visual sign-off. If approved, redeploy the relay for the A3 phone page and load the rebuilt `dist/extension`. Owner: Relay founder.
+- **Review** Independent review `Fixes required`; F1–F4 fixed in `1ff439a`; independent re-review `Ready for founder review` on `1ff439a` / `7a44457`.
+- **Gaps** Physical iPhone/Android checks were not rerun. The new phone page and A3 styling require a relay redeploy. Marketing remains out of scope. Founder visual sign-off on A2/A3/A4 and the A2 back link is pending. The non-blocking retry/empty-status/aria observations await founder acceptance.
+- **Next action** Founder visual sign-off, accepting or requesting the small polish items. If approved, redeploy the relay for the A3 phone page and load the rebuilt `dist/extension`. Owner: Relay founder.
