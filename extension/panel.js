@@ -117,6 +117,7 @@ export function showPreview(signature) {
   if (previewUrl) element('preview-image').src = previewUrl;
   else element('preview-image').removeAttribute('src');
   element('review-status').textContent = '';
+  element('gallery-status').textContent = '';
   render();
 }
 

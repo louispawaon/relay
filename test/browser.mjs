@@ -252,6 +252,8 @@ async function sendFromQr(t, origin) {
     if (request.url() === createUrl) createResult.push(request.failure().errorText);
   });
   await page.locator('#empty').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  assert.equal(await page.evaluate(() => document.fonts.check('16px "Allo Variable"')), true);
   await page.getByRole('button', { name: 'Add signature' }).click();
   await page.locator('#pairing').waitFor();
   assert.match(await page.locator('#countdown-value').textContent(), /^0[0-5]:\d\d$/);

@@ -71,7 +71,10 @@ p { margin: 0; color: var(--muted); }
 .lead { margin: 8px 0 22px; max-width: 330px; }
 
 .pairing {
+  width: 100%;
+  max-width: 420px;
   min-height: 100%;
+  margin: 0 auto;
   padding: 24px;
   display: flex;
   flex-direction: column;
@@ -139,7 +142,7 @@ p { margin: 0; color: var(--muted); }
 #renew { margin-top: 8px; }
 
 footer { flex: none; padding: 16px 24px 22px; border-top: 1px solid var(--line); }
-footer button { width: 100%; }
+footer button { display: block; width: 100%; max-width: 372px; margin: 0 auto; }
 
 .library { max-width: 440px; margin: 0 auto; padding: 22px 20px; }
 .review { margin-top: 18px; }
@@ -164,8 +167,8 @@ button:active:not(:disabled) { transform: scale(.97); }
 button:disabled { opacity: .55; cursor: default; }
 .primary { background: var(--selected); border-color: var(--selected); color: var(--on-selected); }
 .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--selected) 88%, var(--ground)); border-color: transparent; }
-.danger, .delete { background: transparent; border-color: color-mix(in srgb, var(--accent) 32%, transparent); color: var(--accent); }
-.danger:hover:not(:disabled), .delete:hover:not(:disabled) { background: var(--accent-soft); border-color: transparent; }
+.danger, .delete { background: transparent; border-color: color-mix(in srgb, var(--accent-strong) 32%, transparent); color: var(--accent-strong); }
+.danger:hover:not(:disabled), .delete:hover:not(:disabled) { background: var(--accent-soft); border-color: transparent; color: var(--ink); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -185,8 +188,7 @@ button:disabled { opacity: .55; cursor: default; }
 }
 .signature img { display: block; max-width: 100%; max-height: 180px; object-fit: contain; }
 #review .signature { margin-top: 22px; }
-#review .actions { flex-direction: column; margin-top: 18px; }
-#review .actions button { width: 100%; }
+#review .actions { margin-top: 18px; }
 
 #gallery { display: grid; gap: 18px; list-style: none; margin: 18px 0 0; padding: 0; }
 .entry + .entry { border-top: 1px solid var(--line); padding-top: 18px; }
@@ -206,5 +208,3 @@ dialog {
 dialog::backdrop { background: color-mix(in srgb, var(--ink) 40%, transparent); }
 dialog h2 { font-size: 22px; }
 dialog p { margin-top: 8px; }
-dialog .actions { flex-direction: column; }
-dialog .actions button { width: 100%; }
