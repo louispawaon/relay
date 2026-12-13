@@ -1,0 +1,47 @@
+# Oneup handoff for the Relay first release
+
+- **Stage** `verify`
+- **Updated** 2026-12-13
+- **Brief agreed** 2026-12-13 03:08 UTC. The founder directed Oneup to execute all slices in the linked plan, authorizing batch execution against A1–A8. The proposed store-listing artifact in A8 remains open. No checks were waived.
+- **First product change** 2026-12-13 03:09 UTC. Installed the pinned QR encoder, creating `package.json` and `package-lock.json`.
+- **Decision owner** Relay founder for release scope and acceptance. The implementation owner decides the technical choices delegated by the spec.
+
+## Outcome
+
+Use a phone as a signature pad for desktop Chrome or Edge. Scan a QR code, draw a signature, and approve it on desktop. Reuse the saved signature after restarting the browser by copying it into an editor as a transparent, resizable image or downloading it as a PNG. The flow works without an account or mobile app, including when the devices use different networks.
+
+## Sources
+
+- [Relay technical spec](../relay-technical-spec.md), December 12, 2026 draft for review. **Product goal** and **User flow** define the release. **Approaches considered**, **Components**, **Pairing and delivery**, and **Local storage and copy** govern the component boundaries and lifecycle. **Release acceptance** governs validation.
+- **Session-local source.** The draft is currently untracked. Its Git blob fingerprint is `af4dcc615571ea680ff4655cf655da3ab457571a`. The configured remote’s contents and availability from another checkout are unverified.
+
+## Scope and dependencies
+
+- **Desktop extension.** An unpacked Manifest V3 side panel for QR pairing, preview and approval, one saved signature per browser profile, replacement, deletion, clipboard copy, and PNG download. Relay owns capture through copy. The editor owns paste, sizing, and placement. The extension communicates only with the Relay service and needs no content scripts or document-site host permissions.
+- **Mobile capture.** A Relay-hosted signing page with local ink, Undo, Clear, and retry within a valid session. It produces a cropped and padded transparent PNG, encrypts it on the phone, and submits one finished image.
+- **Relay service.** An HTTPS test deployment reachable by both devices, with first-party capture code, a restrictive content security policy, and a TTL-backed store. The relay temporarily holds ciphertext and separates upload and receive authorization. The desktop owns decryption and approval. The browser profile owns the saved PNG.
+- **Validation prerequisites.** Current Chrome and Edge on macOS and Windows, Safari on iPhone, Chrome on Android, different network connections for at least one capture, and editable Google Docs and Slides test files. The implementation owner arranges test access before device verification. The founder owns any proposed change to the supported matrix or acceptance checks.
+- **Implementation decisions.** The implementation owner selects the hosting provider, capture and output dimensions, ink rendering, and polling cadence. Browser checks determine whether `clipboardWrite` is necessary for consistent explicit copy. Those choices do not block scope agreement.
+- **Deferred scope.** Public store submission and capacity planning follow first-build validation. Direct Docs insertion, live desktop stroke preview, multiple saved signatures, and identity-verified signing are outside this release.
+- **Decision for founder review.** The spec defers public store distribution and also calls for a store listing disclosure. The proposed validation artifact is draft store-listing copy alongside the in-product disclosure. A different requirement would change A8. The founder owns that decision. The flow and other checks can be scoped independently.
+
+## Acceptance and verification
+
+| ID | Scenario or requirement | Expected result | Check or evidence | Status |
+| --- | --- | --- | --- | --- |
+| A1 | Pair from the browser toolbar using each supported phone and desktop combination. | The side panel shows a QR code and the phone opens the signing page. The capture reaches the correct side panel with the document tab open. At least one capture succeeds across different networks. | Record results for both phone browsers against Chrome and Edge on both desktop OSes, plus the cross-network result. | Pending physical matrix and separate networks. Automated public HTTPS capture passed. |
+| A2 | Draw, undo, clear, send, and review on desktop. | Ink appears as the user draws. Send is available only with a visible mark. The preview shows the cropped and padded signature on a checkerboard. Save registers it. Retake discards the preview and starts a fresh session. | Exercise the phone controls and both desktop preview actions. Inspect the PNG for alpha transparency and preserved proportions. | Passed in browser checks. Reviewer approved the shared fresh-code handler for Retake. |
+| A3 | Copy and paste into editable Google Docs and Slides. Exercise clipboard failure and download. | Copy reports success after the PNG write resolves. Both editors show a resizable image, with the background visible around the ink. A failed write leaves the signature available with retry and download. The download contains the same transparent PNG. | Test explicit copy on each supported desktop browser and OS. Paste into both editors and inspect the image. Exercise a failed write and compare the download to the saved PNG. Record whether `clipboardWrite` was required. | Pending target desktop and editor checks. Local Chromium copy, paste, retry, and download passed. |
+| A4 | Restart after saving, cancel a replacement, save another replacement, then delete and restart. | The saved image can be copied after restart without pairing. Cancellation preserves it. A successful replacement becomes the one saved image. Deletion leaves Relay empty after restart. | Compare the image available at each step. Verify saves and replacements use one IndexedDB transaction and pending previews stay in memory. | Passed in unpacked Chromium. |
+| A5 | Expire a QR, interrupt an upload, lose a submission response, repeat Send, and cancel or close the panel. | After five minutes the session expires and the user can request a fresh QR. A transient upload failure keeps the drawing for retry. Repeating the same submission returns the original acceptance and produces at most one preview. A different submission is rejected after a session has accepted one. Cancellation or closing drops the pending capture. A successful relay cancellation clears it, and expiry handles interrupted cleanup. | Exercise each recovery case and check relay session state. Confirm the saved signature survives cancellation. | Passed in browser and relay checks. |
+| A6 | Inspect authorization, encrypted delivery, and cleanup on the test deployment. | Upload credentials cannot retrieve payloads, and receive credentials are restricted to their own session. The phone removes the pairing fragment after reading it. The receive token stays on desktop and the encryption key stays on the clients. The relay holds ciphertext only and clears the payload on acknowledgment or expiry. | Use test sessions and synthetic signatures to check credential roles, session isolation, request contents, and cleanup. Verify acknowledgment follows successful decryption and validation. | Passed in browser and relay checks. |
+| A7 | Inspect the capture and relay boundaries with test inputs. | The phone page uses first-party scripts and a restrictive CSP. Oversized requests and excess session creation or upload attempts are bounded. Invalid PNGs and images outside size or dimension limits cannot reach preview or storage. Logs exclude credentials, request bodies, and signature images. The transfer excludes document contents, document URLs, and clipboard contents. | Inspect the extension manifest, capture page, request logging, and test traffic. Exercise configured limits and invalid image handling. | Passed in browser and relay checks. |
+| A8 | Review the in-product disclosure and proposed draft store-listing copy. | Both explain the temporary transfer, local registration, and deletion. The user can tell that Copy writes to the system clipboard and Delete removes Relay’s saved copy. | Compare both artifacts with the tested behavior and the scope of the test deployment. | Pending listing decision. In-product copy reviewed. |
+
+## Completion evidence
+
+- **Status** `decision required`
+- **Result and checks** An unpacked MV3 extension, phone signing page, and Node relay are implemented in this workspace. The final Node suite passed 8/8. The unpacked Chromium suite passed 3/3, including QR capture through a temporary public HTTPS origin. Independent review found and rechecked stale state across desktop panels, fragment removal on expired QR pages, and empty requests framed by an HTTPS reverse proxy. The [delivery plan](relay-first-release-plan.md) records hashes, per-slice results, and open checks.
+- **Founder acceptance** Pending.
+- **Delivery plan** [Relay first-release delivery plan](relay-first-release-plan.md) records slice order, prerequisites, and evidence.
+- **Next action** The founder reviews slices 1–3 and settles the proposed store-listing artifact for A8. The validation owner needs access to the target devices, separate networks, and editable Docs and Slides fixtures to complete slice 4. The [VPS setup](../../README.md#host-the-relay-on-a-vps) can provide the HTTPS origin for those checks.
