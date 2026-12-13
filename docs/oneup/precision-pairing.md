@@ -1,6 +1,6 @@
 # Relay precision pairing scope
 
-- **Stage** `ready for review`
+- **Stage** `ready for founder review`
 - **Updated** 2026-12-13
 - **Brief agreed** 2026-12-13 08:13 UTC. The founder asked to “implement right away A1 for this project, leave marketing out for now.” Scope is the side-panel pairing state from Doop A1 (`wRoDBjGM4f`) on the Precision tokens and Allo Variable. Marketing, A2–A4 layouts, the relay service, and gallery storage are out of scope.
 - **First product change** 2026-12-13 08:15 UTC. The pairing markup and styles were rebuilt after this record was created at 08:13 UTC.
@@ -48,7 +48,7 @@ Choosing **Add signature** opens the A1 pairing screen in the side panel: the Re
 ## Fix evidence
 
 - **F1** `.danger`/`.delete` now use `--accent-strong` `#B93620`: 5.09:1 on `--ground` and 5.48:1 on `--surface`; hover uses `--ink` on `--accent-soft` at 13.48:1.
-- **F2** `#review .actions` and `dialog .actions` return to the shared wrapping row; only the preview top margin remains.
+- **F2** `#review .actions` and `dialog .actions` return to the shared wrapping row; only the preview top margin remains. At 420 px the preview and dialog groups wrap to two rows; founder sign-off covers that rendering.
 - **F3** `.pairing` caps at 420 px and the footer Cancel at 372 px, both centered; the 420 px composition is unchanged.
 - **F4** the A4 row now states 4 Chromium tests: 3 pass, 1 skip.
 - **F5** the pairing browser test asserts `document.fonts.check('16px "Allo Variable"')`; the full 420×900 measurements remain screenshot evidence.
@@ -61,6 +61,6 @@ Choosing **Add signature** opens the A1 pairing screen in the side panel: the Re
 - **Final tests after fixes** `npm test` → 9 tests, 9 pass. `npm run test:browser` → 4 tests, 3 pass, 1 skipped (`QR capture against the temporary HTTPS deployment`). The pairing test covered QR decode, phone capture, retry, expiry at `00:00`, renewal, cancellation, save, and the font assertion.
 - **Contrast check** `#B93620` on `#F1F0EA` = 5.09:1; on `#FAF8F2` = 5.48:1; `#141817` on `#F4DAD2` = 13.48:1.
 - **A5 diff** `git diff --stat e4dd809^ 12977de` lists only extension panel files, fonts, browser test, and docs.
-- **Re-review** Requested from the independent reviewer for `12977de` and this record; pending.
-- **Gaps** The live HTTPS deployment test and physical iPhone/Android checks were not rerun. A2–A4 layouts and marketing remain out of scope. Founder visual sign-off on A1 is pending.
-- **Next action** Independent re-review of `12977de`, then founder visual sign-off. If approved, implement A2 (saved), A3 (phone), and A4 (gallery). Owner: Relay founder.
+- **Re-review** `Ready for founder review` on `12977de` / `f2f4049`, 2026-12-13, by the same independent reviewer. F1–F6 pass: contrast 5.09/5.48/13.48; action rows restored; 600 px pairing `[90,64,420,749]` with no horizontal overflow; 4 Chromium tests (3 pass, 1 skip); font assertion passes; stale status clears. The only render note is the F2 two-row wrap at 420 px.
+- **Gaps** The live HTTPS deployment test and physical iPhone/Android checks were not rerun. A2–A4 layouts and marketing remain out of scope. Founder visual sign-off on A1 and the two-row action wrap is pending.
+- **Next action** Founder visual sign-off. If approved, implement A2 (saved), A3 (phone), and A4 (gallery). Owner: Relay founder.
