@@ -21,7 +21,7 @@ async function desktopProfile(t, origin = 'http://127.0.0.1:8787') {
     await context?.close();
     await rm(temp, { recursive: true, force: true });
   });
-  return async () => {
+  return async (path = '/panel.html') => {
     await context?.close();
     context = await chromium.launchPersistentContext(join(temp, 'profile'), {
       channel: 'chromium',
@@ -31,12 +31,12 @@ async function desktopProfile(t, origin = 'http://127.0.0.1:8787') {
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     const page = context.pages()[0] ?? await context.newPage();
     page.setDefaultTimeout(10000);
-    await page.goto(new URL('/panel.html', worker.url()).href);
+    await page.goto(new URL(path, worker.url()).href);
     return { context, page };
   };
 }
 
-async function presentFixture(page, color) {
+async function fixturePng(page, color) {
   return page.evaluate(async (ink) => {
     const canvas = document.createElement('canvas');
     canvas.width = 40;
@@ -45,69 +45,152 @@ async function presentFixture(page, color) {
     context.fillStyle = ink;
     context.fillRect(5, 5, 30, 10);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve));
-    const panel = await import('/panel.js');
-    panel.showPreview({ blob, width: canvas.width, height: canvas.height });
     return Array.from(new Uint8Array(await blob.arrayBuffer()));
   }, color);
 }
 
-test('unpacked extension approves, copies, downloads, replaces, and deletes a signature', { timeout: 45000 }, async (t) => {
+async function presentFixture(page, color) {
+  const png = await fixturePng(page, color);
+  await page.evaluate(async (bytes) => {
+    const panel = await import('/panel.js');
+    panel.showPreview({ blob: new Blob([new Uint8Array(bytes)], { type: 'image/png' }), width: 40, height: 20 });
+  }, png);
+  return Buffer.from(png);
+}
+
+const entries = (page) => page.locator('#gallery .entry');
+
+async function downloadSignature(page, entry) {
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    entry.getByRole('button', { name: 'Download PNG' }).click(),
+  ]);
+  return readFile(await download.path());
+}
+
+test('gallery keeps both approved captures in newest-first order', { timeout: 45000 }, async (t) => {
   const open = await desktopProfile(t);
+  const { page } = await open();
+  const first = await presentFixture(page, '#16443e');
+  await page.locator('#save').click();
+  await entries(page).first().waitFor();
+  const second = await presentFixture(page, '#874712');
+  await page.locator('#save').click();
+  await entries(page).nth(1).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Copy signature' }).count(), 2);
+  assert.deepEqual(await downloadSignature(page, entries(page).first()), second);
+  assert.deepEqual(await downloadSignature(page, entries(page).last()), first);
+});
+
+test('gallery migrates an existing profile and copies, downloads, and deletes individual entries offline', { timeout: 45000 }, async (t) => {
+  const open = await desktopProfile(t);
+  const legacy = await open('/manifest.json');
+  const original = await fixturePng(legacy.page, '#16443e');
+  await legacy.page.evaluate(async (bytes) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('relay', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('signatures');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction('signatures', 'readwrite');
+      const blob = new Blob([new Uint8Array(bytes)], { type: 'image/png' });
+      transaction.objectStore('signatures').put({ blob, width: 40, height: 20, version: 1 }, 'saved');
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error);
+    });
+    db.close();
+  }, original);
+
   let { page } = await open();
-  await page.getByRole('button', { name: 'Capture signature' }).waitFor();
-  const original = await presentFixture(page, '#16443e');
-  assert.equal(await page.locator('#saved').isVisible(), false);
+  assert.equal(new URL(page.url()).hostname, new URL(legacy.page.url()).hostname);
+  await page.getByText('Saved signature', { exact: true }).waitFor();
+  assert.equal(await entries(page).count(), 1);
+  assert.deepEqual(await downloadSignature(page, entries(page).first()), Buffer.from(original));
+  const second = await presentFixture(page, '#874712');
   await page.getByRole('button', { name: 'Save signature' }).click();
-  await page.locator('#saved').waitFor();
+  await entries(page).nth(1).waitFor();
 
   const reopened = await open();
   page = reopened.page;
-  await page.getByRole('button', { name: 'Copy signature' }).click();
-  await page.getByText('Signature copied.').waitFor();
+  await entries(page).nth(1).waitFor();
+  assert.equal(await entries(page).count(), 2);
+  const secondPanel = await reopened.context.newPage();
+  await secondPanel.goto(page.url());
+  await entries(secondPanel).nth(1).waitFor();
+  await reopened.context.setOffline(true);
+
   const editor = await reopened.context.newPage();
   editor.setDefaultTimeout(5000);
-  await editor.setContent('<div contenteditable style="background:#ffc;min-height:2rem" aria-label="Test editor"></div>');
-  await editor.locator('[contenteditable]').focus();
-  await editor.keyboard.press(process.platform === 'darwin' ? 'Meta+v' : 'Control+v');
-  await assertTransparentInk(editor, '[contenteditable] img');
+  for (const [index, ink] of [[0, [135, 71, 18, 255]], [1, [22, 68, 62, 255]]]) {
+    const entry = entries(page).nth(index);
+    await page.bringToFront();
+    await entry.getByRole('button', { name: 'Copy signature' }).click();
+    await entry.getByText('Signature copied.').waitFor();
+    await editor.bringToFront();
+    await editor.setContent('<div contenteditable style="background:#ffc;min-height:2rem" aria-label="Test editor"></div>');
+    await editor.locator('[contenteditable]').focus();
+    await editor.keyboard.press(process.platform === 'darwin' ? 'Meta+v' : 'Control+v');
+    await assertTransparentInk(editor, '[contenteditable] img', ink);
+  }
   await editor.close();
   await page.bringToFront();
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Download PNG' }).click(),
-  ]);
-  assert.deepEqual(await readFile(await download.path()), Buffer.from(original));
+  assert.deepEqual(await downloadSignature(page, entries(page).first()), second);
+  assert.deepEqual(await downloadSignature(page, entries(page).last()), Buffer.from(original));
 
   const clipboard = await page.evaluateHandle(() => navigator.clipboard.write);
   await page.evaluate(() => { navigator.clipboard.write = () => Promise.reject(new Error('Test failure')); });
-  await page.getByRole('button', { name: 'Copy signature' }).click();
-  await page.getByText('Couldn’t copy. Try again or download the PNG.').waitFor();
+  const newest = entries(page).first();
+  await newest.getByRole('button', { name: 'Copy signature' }).click();
+  await newest.getByText('Couldn’t copy. Try again or download the PNG.').waitFor();
   await page.evaluate((write) => { navigator.clipboard.write = write; }, clipboard);
   await clipboard.dispose();
-  await page.getByRole('button', { name: 'Copy signature' }).click();
-  await page.getByText('Signature copied.').waitFor();
+  await newest.getByRole('button', { name: 'Copy signature' }).click();
+  await newest.getByText('Signature copied.').waitFor();
 
-  await presentFixture(page, '#874712');
-  await page.getByRole('button', { name: 'Cancel capture' }).click();
-  const [unchanged] = await Promise.all([page.waitForEvent('download'), page.locator('#download').click()]);
-  assert.deepEqual(await readFile(await unchanged.path()), Buffer.from(original));
-
-  const replacement = await presentFixture(page, '#874712');
+  await presentFixture(page, '#483398');
+  const add = await page.evaluateHandle(() => IDBObjectStore.prototype.add);
+  await page.evaluate(() => {
+    const originalAdd = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (value) {
+      const request = originalAdd.call(this, value);
+      this.transaction.abort();
+      return request;
+    };
+  });
   await page.getByRole('button', { name: 'Save signature' }).click();
-  await page.locator('#preview-image').waitFor({ state: 'hidden' });
-  const [changed] = await Promise.all([page.waitForEvent('download'), page.locator('#download').click()]);
-  assert.deepEqual(await readFile(await changed.path()), Buffer.from(replacement));
+  await page.getByText('Couldn’t save the signature. Try again.').waitFor();
+  assert.equal(await page.locator('#preview-image').isVisible(), true);
+  assert.equal(await page.locator('#save').isEnabled(), true);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'save');
+  assert.equal(await entries(page).count(), 2);
+  await page.evaluate((originalAdd) => { IDBObjectStore.prototype.add = originalAdd; }, add);
+  await add.dispose();
+  await page.getByRole('button', { name: 'Cancel capture' }).click();
+  assert.equal(await entries(page).count(), 2);
 
-  const secondPanel = await reopened.context.newPage();
-  await secondPanel.goto(page.url());
-  await secondPanel.locator('#saved').waitFor();
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await entries(page).first().getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('button', { name: 'Keep signature' }).click();
+  assert.equal(await entries(page).count(), 2);
+  await entries(page).first().getByRole('button', { name: 'Delete', exact: true }).click();
   await page.getByRole('button', { name: 'Delete signature' }).click();
-  await page.locator('#saved').waitFor({ state: 'hidden' });
-  await secondPanel.locator('#saved').waitFor({ state: 'hidden' });
+  await entries(page).nth(1).waitFor({ state: 'detached' });
+  await entries(secondPanel).nth(1).waitFor({ state: 'detached' });
+  assert.deepEqual(await downloadSignature(page, entries(page).first()), Buffer.from(original));
+  assert.deepEqual(await downloadSignature(secondPanel, entries(secondPanel).first()), Buffer.from(original));
+  await presentFixture(page, '#483398');
+  await page.bringToFront();
+  await entries(page).first().getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete signature' }).click();
+  await secondPanel.locator('#empty').waitFor();
+  await page.waitForFunction(() => !document.querySelector('#save').disabled);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'save');
+  await page.getByRole('button', { name: 'Cancel capture' }).click();
+  await page.locator('#empty').waitFor();
   ({ page } = await open());
-  await page.getByRole('button', { name: 'Capture signature' }).waitFor();
-  assert.equal(await page.locator('#saved').isVisible(), false);
+  await page.locator('#empty').waitFor();
+  assert.equal(await entries(page).count(), 0);
 });
 
 async function readQr(page) {
@@ -130,12 +213,12 @@ async function phonePage(t) {
   return page;
 }
 
-async function touch(page) {
+async function touch(page, x = 0.5) {
   const canvas = await page.locator('#signature').boundingBox();
-  await page.touchscreen.tap(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+  await page.touchscreen.tap(canvas.x + canvas.width * x, canvas.y + canvas.height / 2);
 }
 
-async function assertTransparentInk(page, selector) {
+async function assertTransparentInk(page, selector, color) {
   const pixels = await page.locator(selector).evaluate(async (img) => {
     await img.decode();
     const canvas = document.createElement('canvas');
@@ -146,12 +229,13 @@ async function assertTransparentInk(page, selector) {
     return {
       width: canvas.width, height: canvas.height,
       corner: context.getImageData(0, 0, 1, 1).data[3],
-      center: context.getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data[3],
+      center: Array.from(context.getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data),
     };
   });
   assert.ok(pixels.width < 960 && pixels.height < 600);
   assert.equal(pixels.corner, 0);
-  assert.equal(pixels.center, 255);
+  assert.equal(pixels.center[3], 255);
+  if (color) assert.deepEqual(pixels.center, color);
 }
 
 async function sendFromQr(t, origin) {
@@ -167,7 +251,8 @@ async function sendFromQr(t, origin) {
   page.on('requestfailed', (request) => {
     if (request.url() === createUrl) createResult.push(request.failure().errorText);
   });
-  await page.locator('#capture').click();
+  await page.locator('#empty').waitFor();
+  await page.getByRole('button', { name: 'Add signature' }).click();
   let url;
   try {
     url = await readQr(page);
@@ -209,9 +294,9 @@ async function sendFromQr(t, origin) {
   assert.deepEqual(uploads[1], uploads[0]);
   assert.notDeepEqual(uploads[0].subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
   await phone.unroute('**/api/sessions/*');
-  assert.equal(await page.locator('#saved').isVisible(), false);
+  assert.equal(await entries(page).count(), 0);
   await page.locator('#save').click();
-  await page.locator('#saved-image').waitFor();
+  await entries(page).first().waitFor();
   return { page, phone };
 }
 
@@ -226,7 +311,23 @@ test('QR pairing integrates the desktop extension, phone capture, retry, expiry,
   const origin = `http://127.0.0.1:${server.address().port}`;
   const { page, phone } = await sendFromQr(t, origin);
 
-  await page.locator('#replace').click();
+  const first = await downloadSignature(page, entries(page).first());
+  await page.locator('#capture').click();
+  const next = await readQr(page);
+  await phone.goto(next.href);
+  await phone.locator('#signature[aria-disabled="false"]').waitFor();
+  await touch(phone, 0.25);
+  await touch(phone, 0.75);
+  await phone.locator('#send').click();
+  await page.locator('#preview-image').waitFor();
+  assert.equal(await entries(page).count(), 1);
+  await page.locator('#save').click();
+  await entries(page).nth(1).waitFor();
+  const second = await downloadSignature(page, entries(page).first());
+  assert.notDeepEqual(second, first);
+  assert.deepEqual(await downloadSignature(page, entries(page).last()), first);
+
+  await page.locator('#capture').click();
   const retaken = await readQr(page);
   await phone.goto(retaken.href);
   await phone.locator('#signature[aria-disabled="false"]').waitFor();
@@ -237,7 +338,8 @@ test('QR pairing integrates the desktop extension, phone capture, retry, expiry,
   const expired = await readQr(page);
   assert.notEqual(expired.pathname, retaken.pathname);
   assert.equal(await page.locator('#preview-image').isVisible(), false);
-  await assertTransparentInk(page, '#saved-image');
+  assert.equal(await entries(page).count(), 2);
+  assert.deepEqual(await downloadSignature(page, entries(page).first()), second);
   now += 300_000;
   const expiredResponse = await phone.goto(expired.href);
   assert.equal(expiredResponse.status(), 410);
@@ -254,9 +356,10 @@ test('QR pairing integrates the desktop extension, phone capture, retry, expiry,
   await page.waitForFunction(() => document.querySelector('#pairing').hidden);
   const cancelled = await phone.goto(replacement.href);
   assert.equal(cancelled.status(), 410);
-  await assertTransparentInk(page, '#saved-image');
+  assert.deepEqual(await downloadSignature(page, entries(page).first()), second);
+  assert.deepEqual(await downloadSignature(page, entries(page).last()), first);
 
-  await page.locator('#replace').click();
+  await page.locator('#capture').click();
   const invalid = await readQr(page);
   const { id, uploadToken, key } = await readPairing(invalid);
   const options = requestOptions(uploadToken);

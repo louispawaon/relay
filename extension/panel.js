@@ -1,36 +1,101 @@
 import qrcode from './qrcode.mjs';
 import { RELAY_ORIGIN } from './config.js';
 import { createKey, decrypt, pngDimensions, requestOptions, sessionPath, signingUrl } from './shared/protocol.js';
-import { deleteSignature, readSignature, writeSignature } from './storage.js';
+import { addSignature, deleteSignature, readSignatures } from './storage.js';
 
 const element = (id) => document.getElementById(id);
 const message = (text) => { element('status').textContent = text; };
 const pause = () => new Promise((resolve) => setTimeout(resolve, 1000));
 const storageUpdates = new BroadcastChannel('signature-storage');
+const savedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
+const deleteDialog = element('confirm-delete');
+const gallery = new Map();
 
-let saved;
 let preview;
 let capture;
 let previewUrl;
-let savedUrl;
 let busy = false;
+let deleteId;
+let galleryRead = 0;
 
 function render() {
-  element('empty').hidden = Boolean(saved || preview || capture);
+  element('empty').hidden = gallery.size > 0 || Boolean(preview || capture);
+  element('capture').hidden = Boolean(preview || capture);
   element('pairing').hidden = !capture || Boolean(preview);
   element('review').hidden = !preview;
-  element('saved').hidden = !saved;
-  element('manage').hidden = Boolean(preview || capture);
+  element('gallery').hidden = gallery.size === 0;
   for (const id of ['save', 'retake', 'discard', 'remove', 'keep']) element(id).disabled = busy;
 }
 
-function setSaved(signature) {
-  if (savedUrl) URL.revokeObjectURL(savedUrl);
-  saved = signature;
-  savedUrl = saved ? URL.createObjectURL(saved.blob) : undefined;
-  if (savedUrl) element('saved-image').src = savedUrl;
-  else element('saved-image').removeAttribute('src');
-  element('copy-status').textContent = '';
+function focusGallery() {
+  const copy = element('gallery').querySelector('.copy');
+  (copy ?? element(preview ? 'save' : capture ? 'cancel' : 'capture')).focus();
+}
+
+function addGalleryEntry(signature) {
+  const row = element('gallery-entry').content.firstElementChild.cloneNode(true);
+  const url = URL.createObjectURL(signature.blob);
+  row.querySelector('img').src = url;
+  const caption = row.querySelector('.saved-date');
+  caption.id = `signature-date-${signature.id}`;
+  caption.textContent = signature.savedAt === undefined ? 'Saved signature' : savedDate.format(signature.savedAt);
+  for (const button of row.querySelectorAll('button')) button.setAttribute('aria-describedby', caption.id);
+
+  row.querySelector('.copy').addEventListener('click', async () => {
+    const status = row.querySelector('.copy-status');
+    status.textContent = '';
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': signature.blob })]);
+      status.textContent = 'Signature copied.';
+    } catch {
+      status.textContent = 'Couldn’t copy. Try again or download the PNG.';
+    }
+  });
+  row.querySelector('.download').addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'signature.png';
+    link.click();
+  });
+  row.querySelector('.delete').addEventListener('click', () => {
+    if (busy) return;
+    deleteId = signature.id;
+    element('delete-status').textContent = '';
+    deleteDialog.showModal();
+  });
+
+  gallery.set(signature.id, { row, url });
+  element('gallery').prepend(row);
+}
+
+async function loadGallery() {
+  const read = ++galleryRead;
+  try {
+    const signatures = await readSignatures();
+    if (read !== galleryRead) return false;
+    const savedIds = new Set(signatures.map(({ id }) => id));
+    let restoreFocus = false;
+    for (const [id, { row, url }] of gallery) {
+      if (savedIds.has(id)) continue;
+      restoreFocus ||= row.contains(document.activeElement);
+      URL.revokeObjectURL(url);
+      row.remove();
+      gallery.delete(id);
+    }
+    for (const signature of signatures) {
+      if (!gallery.has(signature.id)) addGalleryEntry(signature);
+    }
+    if (deleteDialog.open && !savedIds.has(deleteId)) {
+      deleteDialog.close();
+      restoreFocus = true;
+    }
+    render();
+    if (restoreFocus) focusGallery();
+    return true;
+  } catch {
+    if (read === galleryRead) element('gallery-status').textContent = 'Couldn’t open local signature storage.';
+    return false;
+  }
 }
 
 export function showPreview(signature) {
@@ -138,7 +203,6 @@ async function receive(attempt) {
 }
 
 async function startCapture() {
-  element('confirm-delete').hidden = true;
   discardCapture();
   const attempt = {};
   capture = attempt;
@@ -173,10 +237,10 @@ async function startCapture() {
   }
 }
 
-for (const id of ['capture', 'replace', 'retake', 'renew']) element(id).addEventListener('click', startCapture);
+for (const id of ['capture', 'retake', 'renew']) element(id).addEventListener('click', startCapture);
 for (const id of ['cancel', 'discard']) element(id).addEventListener('click', () => {
   discardCapture();
-  element(saved ? 'replace' : 'capture').focus();
+  element('capture').focus();
 });
 addEventListener('pagehide', () => {
   if (capture) capture.cancelled = true;
@@ -188,77 +252,41 @@ element('save').addEventListener('click', async () => {
   busy = true;
   render();
   try {
-    await writeSignature(preview);
-    setSaved(preview);
-    storageUpdates.postMessage('changed');
+    const id = await addSignature(preview);
     capture = undefined;
     showPreview(undefined);
-    message('Signature saved.');
-    element('copy').focus();
+    message('');
+    storageUpdates.postMessage('changed');
+    if (await loadGallery()) element('gallery-status').textContent = 'Signature saved.';
+    gallery.get(id)?.row.querySelector('.copy').focus();
   } catch {
     message('Couldn’t save the signature. Try again.');
   } finally {
     busy = false;
     render();
+    if (preview && document.activeElement === document.body) element('save').focus();
   }
 });
 
-element('copy').addEventListener('click', async () => {
-  const status = element('copy-status');
-  status.textContent = '';
-  try {
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': saved.blob })]);
-    status.textContent = 'Signature copied.';
-  } catch {
-    status.textContent = 'Couldn’t copy. Try again or download the PNG.';
-  }
-});
-
-element('download').addEventListener('click', () => {
-  const link = document.createElement('a');
-  link.href = savedUrl;
-  link.download = 'signature.png';
-  link.click();
-});
-
-element('delete').addEventListener('click', () => {
-  element('confirm-delete').hidden = false;
-  element('keep').focus();
-});
-element('keep').addEventListener('click', () => {
-  element('confirm-delete').hidden = true;
-  element('delete').focus();
-});
 element('remove').addEventListener('click', async () => {
   if (busy) return;
   busy = true;
   render();
   try {
-    await deleteSignature();
-    setSaved(undefined);
+    await deleteSignature(deleteId);
     storageUpdates.postMessage('changed');
-    element('confirm-delete').hidden = true;
-    message('Signature deleted.');
+    if (await loadGallery()) element('gallery-status').textContent = 'Signature deleted.';
+    if (deleteDialog.open) deleteDialog.close();
   } catch {
-    message('Couldn’t delete the signature. Try again.');
+    element(deleteDialog.open ? 'delete-status' : 'gallery-status').textContent = 'Couldn’t delete the signature. Try again.';
   } finally {
     busy = false;
     render();
-    element(saved ? 'keep' : 'capture').focus();
+    if (deleteDialog.open) element('keep').focus();
+    else if (document.activeElement === document.body) focusGallery();
   }
 });
 
-async function loadSaved() {
-  try {
-    setSaved(await readSignature());
-    element('confirm-delete').hidden = true;
-  } catch {
-    message('Couldn’t open local signature storage.');
-  } finally {
-    element('capture').disabled = false;
-    render();
-  }
-}
-
-storageUpdates.addEventListener('message', loadSaved);
-await loadSaved();
+storageUpdates.addEventListener('message', loadGallery);
+await loadGallery();
+element('capture').disabled = false;

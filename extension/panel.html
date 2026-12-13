@@ -10,13 +10,11 @@
 <body>
   <header><span class="wordmark">Relay</span></header>
   <main>
-    <section id="empty">
-      <h1>Add your signature</h1>
-      <p>Draw on your phone, then save a copy here to paste into your documents.</p>
-      <button id="capture" class="primary" type="button" disabled>Capture signature</button>
-    </section>
+    <h1>Signatures</h1>
+    <p id="empty" hidden>Draw on your phone, then save a copy here to paste into your documents.</p>
+    <button id="capture" class="primary" type="button" disabled>Add signature</button>
     <section id="pairing" hidden>
-      <h1>Sign on your phone</h1>
+      <h2>Sign on your phone</h2>
       <p>Scan this code with your camera. It expires in five minutes.</p>
       <div class="qr-frame" id="qr-frame" hidden>
         <canvas id="qr" role="img" aria-label="QR code for the temporary Relay signing page"></canvas>
@@ -25,7 +23,7 @@
       <button id="cancel" type="button">Cancel capture</button>
     </section>
     <section id="review" hidden>
-      <h1>Preview signature</h1>
+      <h2>Preview signature</h2>
       <div class="signature"><img id="preview-image" alt="Signature to review"></div>
       <div class="actions">
         <button id="save" class="primary" type="button">Save signature</button>
@@ -33,32 +31,35 @@
         <button id="discard" type="button">Cancel capture</button>
       </div>
     </section>
-    <section id="saved" hidden>
-      <h2>Your signature</h2>
-      <div class="signature"><img id="saved-image" alt="Saved handwritten signature"></div>
-      <div class="actions">
-        <button id="copy" class="primary" type="button">Copy signature</button>
-        <button id="download" type="button">Download PNG</button>
-      </div>
-      <div class="actions" id="manage">
-        <button id="replace" type="button">Replace</button>
-        <button id="delete" type="button">Delete</button>
-      </div>
-      <div id="confirm-delete" hidden>
-        <p>Remove the saved signature from this browser profile?</p>
-        <div class="actions">
-          <button id="remove" type="button">Delete signature</button>
-          <button id="keep" type="button">Keep signature</button>
-        </div>
-      </div>
-      <p id="copy-status" class="status" role="status"></p>
-    </section>
     <p id="status" class="status" role="status"></p>
+    <p id="gallery-status" class="status" role="status"></p>
+    <ul id="gallery" role="list" aria-label="Saved signatures" hidden></ul>
     <details>
       <summary>Where your signature goes</summary>
-      <p>Your phone sends an encrypted image through a temporary Relay session. Once you save it, the image stays in this browser profile.</p>
-      <p>Copy signature writes the image to your system clipboard. Delete removes the copy saved in Relay. Your operating system and editor manage any copies there.</p>
+      <p>Your phone sends one encrypted image through a temporary Relay session. Saved signatures stay in this browser profile.</p>
+      <p>Copy signature writes the selected image to your system clipboard. Delete removes that entry from Relay. Your operating system and editor manage any copies there.</p>
     </details>
   </main>
+  <template id="gallery-entry">
+    <li class="entry">
+      <div class="signature"><img alt="Handwritten signature"></div>
+      <p class="saved-date"></p>
+      <div class="actions">
+        <button class="primary copy" type="button">Copy signature</button>
+        <button class="download" type="button">Download PNG</button>
+        <button class="delete" type="button">Delete</button>
+      </div>
+      <p class="copy-status status" role="status"></p>
+    </li>
+  </template>
+  <dialog id="confirm-delete" aria-labelledby="delete-title">
+    <h2 id="delete-title">Delete signature?</h2>
+    <p>Remove this signature from your gallery.</p>
+    <p id="delete-status" class="status" role="status"></p>
+    <form method="dialog" class="actions">
+      <button id="keep" type="submit" autofocus>Keep signature</button>
+      <button id="remove" type="button">Delete signature</button>
+    </form>
+  </dialog>
 </body>
 </html>

@@ -14,8 +14,7 @@ body { margin: 0; }
 header { border-bottom: 1px solid var(--line); padding: 15px 20px; }
 .wordmark { font-size: 22px; font-weight: 750; letter-spacing: -.06em; }
 main { margin: auto; max-width: 440px; padding: 22px 20px; }
-section + section { margin-top: 22px; }
-section[hidden] + section { margin-top: 0; }
+section { margin-top: 18px; }
 h1, h2 { margin: 0 0 8px; letter-spacing: -.035em; line-height: 1.15; }
 h1 { font-size: 26px; }
 h2 { font-size: 22px; }
@@ -53,6 +52,13 @@ button:disabled { opacity: .55; cursor: default; }
 #qr { display: block; width: min(100%, 250px); height: auto; image-rendering: pixelated; }
 .status { margin: 12px 0 0; }
 .status:empty { margin: 0; }
+#gallery { display: grid; gap: 18px; list-style: none; margin: 18px 0 0; padding: 0; }
+.entry + .entry { border-top: 1px solid var(--line); padding-top: 18px; }
+.entry .signature { min-height: 86px; }
+.entry .signature img { max-height: 100px; }
+.saved-date { font-size: 13px; margin: 6px 0 0; }
+dialog { width: min(calc(100% - 40px), 340px); padding: 18px; border: 1px solid var(--line); border-radius: 12px; color: inherit; background: var(--surface); }
+dialog::backdrop { background: #18252f66; }
 details { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; }
 summary { cursor: pointer; font-weight: 650; }
-details p, #confirm-delete { margin: 8px 0 0; }
+details p { margin: 8px 0 0; }
