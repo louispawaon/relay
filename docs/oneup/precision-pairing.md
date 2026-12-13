@@ -54,13 +54,18 @@ Choosing **Add signature** opens the A1 pairing screen in the side panel: the Re
 - **F5** the pairing browser test asserts `document.fonts.check('16px "Allo Variable"')`; the full 420×900 measurements remain screenshot evidence.
 - **F6** `showPreview` clears `#gallery-status`; the save confirmation is still set after a successful save.
 
+## Deployment note
+
+The unpacked extension must be built for the relay it talks to. `npm run build` defaults to `http://127.0.0.1:8787`; `npm run build:live` targets `https://relay.project1of1.com`. A loopback build in a browser with no local relay produces “Couldn’t connect to Relay. Try getting a new code.”; the renew button retries the same dead origin, so it looks like a no-op. Rebuild and reload `dist/extension` after changing the origin.
+
 ## Completion evidence
 
 - **Artifact** `12977de` (fixes on top of `e4dd809` feature and `1d58b94` record), plus this record. Code: `extension/panel.html`, `extension/panel.css`, `extension/panel.js`, `extension/fonts/`, `test/browser.mjs`.
 - **A1 inspection** Playwright against a built unpacked extension in Chromium at 420×900. Measured `header [0,0,420,64]`, `.steps [24,236,372,46]`, `.qr-card [24,352,372,270]`, `.waiting [24,634,372,56]`, `#pairing-footer [0,813,420,87]`; `document.fonts.check('16px "Allo Variable"')` returned `true`; countdown `05:00`; status `Waiting for your phone…`. The independent reviewer corroborated the composition at 420×900 and DPR-2.
-- **Final tests after fixes** `npm test` → 9 tests, 9 pass. `npm run test:browser` → 4 tests, 3 pass, 1 skipped (`QR capture against the temporary HTTPS deployment`). The pairing test covered QR decode, phone capture, retry, expiry at `00:00`, renewal, cancellation, save, and the font assertion.
+- **Final tests after fixes** `npm test` → 9 tests, 9 pass. `npm run test:browser` → 4 tests, 3 pass, 1 skipped (`QR capture against the temporary HTTPS deployment`). `RELAY_TEST_ORIGIN=https://relay.project1of1.com npm run test:browser` → 4 tests, 4 pass. The pairing test covered QR decode, phone capture, retry, expiry at `00:00`, renewal, cancellation, save, and the font assertion.
+- **Live artifact** `npm run build:live` produced `dist/extension/config.js` with `https://relay.project1of1.com`; a fresh Chromium load of that exact build reached `Waiting for your phone…` with the QR visible and no connection failure. The only aborted request was the panel’s long-poll GET when the page closed.
 - **Contrast check** `#B93620` on `#F1F0EA` = 5.09:1; on `#FAF8F2` = 5.48:1; `#141817` on `#F4DAD2` = 13.48:1.
 - **A5 diff** `git diff --stat e4dd809^ 12977de` lists only extension panel files, fonts, browser test, and docs.
 - **Re-review** `Ready for founder review` on `12977de` / `f2f4049`, 2026-12-13, by the same independent reviewer. F1–F6 pass: contrast 5.09/5.48/13.48; action rows restored; 600 px pairing `[90,64,420,749]` with no horizontal overflow; 4 Chromium tests (3 pass, 1 skip); font assertion passes; stale status clears. The only render note is the F2 two-row wrap at 420 px.
-- **Gaps** The live HTTPS deployment test and physical iPhone/Android checks were not rerun. A2–A4 layouts and marketing remain out of scope. Founder visual sign-off on A1 and the two-row action wrap is pending.
+- **Gaps** Physical iPhone/Android checks were not rerun. A2–A4 layouts and marketing remain out of scope. Founder visual sign-off on A1 and the two-row action wrap is pending.
 - **Next action** Founder visual sign-off. If approved, implement A2 (saved), A3 (phone), and A4 (gallery). Owner: Relay founder.
